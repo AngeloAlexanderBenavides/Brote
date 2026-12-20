@@ -21,6 +21,7 @@ import {
 import {
   aggregateCropSummary,
   formatMoney,
+  formatPackageBreakdown,
   getMajorUnitLabel,
 } from '../../src/lib/cuadre';
 import { captureCurrentLocation, getGpsAvailability, openInOpenStreetMap } from '../../src/lib/location';
@@ -506,25 +507,28 @@ export default function CropDetailScreen() {
                             {app.investments.map((inv) => {
                               const uType =
                                 inv.unitType === 'g' ? 'g' : inv.unitType === 'u' ? 'u' : 'ml';
-                              const major = getMajorUnitLabel(uType);
+                              const breakdown = formatPackageBreakdown({
+                                packagesUsed: inv.packagesUsed ?? 0,
+                                variantSize: inv.variantSize ?? 0,
+                                unitType: uType,
+                                dosePerTank: inv.dosePerTank ?? 0,
+                                tanksCount: app.tanksCount,
+                                totalQuantity: inv.totalQuantity ?? 0,
+                                isPerTank: true,
+                              });
                               return (
                                 <View key={inv.id} style={styles.appItemRow}>
                                   <View style={styles.appItemInfo}>
                                     <Text style={styles.appItemName}>
                                       {inv.productNameSnapshot}
                                     </Text>
+                                    <View style={styles.appPkgPill}>
+                                      <Text style={styles.appPkgPillText}>
+                                        {breakdown.packagesHeadline}
+                                      </Text>
+                                    </View>
                                     <Text style={[styles.appItemDetail, tabularNums]}>
-                                      {Number(inv.dosePerTank ?? 0).toLocaleString('es-EC', {
-                                        maximumFractionDigits: 2,
-                                      })}{' '}
-                                      {uType}/tanque →{' '}
-                                      {Number(inv.totalQuantity ?? 0).toLocaleString('es-EC', {
-                                        maximumFractionDigits: 2,
-                                      })}{' '}
-                                      {uType}
-                                      {uType !== 'u'
-                                        ? ` · $${(Number(inv.costPerUnit ?? 0) * 1000).toFixed(2)}/${major}`
-                                        : ''}
+                                      {breakdown.equationLine}
                                     </Text>
                                   </View>
                                   <Text style={[styles.appItemCost, tabularNums]}>
@@ -592,14 +596,27 @@ export default function CropDetailScreen() {
                               : inv.customLabel ?? 'Otro gasto'}
                           </Text>
                           {isProduct ? (
-                            <Text style={[styles.invDetail, tabularNums]}>
-                              {Number(inv.packagesUsed ?? 0).toLocaleString('es-EC', {
-                                maximumFractionDigits: 3,
-                              })}{' '}
-                              × {Number(inv.variantSize ?? 0).toLocaleString('es-EC')} {uType} · $
-                              {unitCost.toFixed(4)}/{uType}
-                              {uType !== 'u' ? ` ($${(unitCost * 1000).toFixed(2)}/${major})` : ''}
-                            </Text>
+                            <View style={{ gap: 3 }}>
+                              <View style={styles.appPkgPill}>
+                                <Text style={styles.appPkgPillText}>
+                                  {
+                                    formatPackageBreakdown({
+                                      packagesUsed: inv.packagesUsed ?? 0,
+                                      variantSize: inv.variantSize ?? 0,
+                                      unitType: uType,
+                                      totalQuantity: inv.totalQuantity ?? 0,
+                                      isPerTank: false,
+                                    }).packagesHeadline
+                                  }
+                                </Text>
+                              </View>
+                              <Text style={[styles.invDetail, tabularNums]}>
+                                Compra individual
+                                {uType !== 'u'
+                                  ? ` · $${(unitCost * 1000).toFixed(2)}/${major}`
+                                  : ''}
+                              </Text>
+                            </View>
                           ) : (
                             <Text style={styles.invDetail}>Gasto operativo</Text>
                           )}
@@ -883,6 +900,17 @@ const styles = StyleSheet.create({
   },
   invDate: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
   deleteLink: { fontFamily: fonts.sansBold, fontSize: 12, color: colors.danger },
+  appPkgPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    marginTop: 2,
+  },
+  appPkgPillText: { fontFamily: fonts.sansBold, fontSize: 11, color: colors.primary },
   invFooterActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   shareAppBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   shareAppLink: { fontFamily: fonts.sansBold, fontSize: 12, color: colors.primary },

@@ -24,6 +24,7 @@ import { fetchPublicRecipe, type SharedRecipe } from '../../src/lib/api';
 import {
   calculateTankProductCuadre,
   formatMoney,
+  formatPackageBreakdown,
   normalizeDecimalInput,
   type UnitType,
 } from '../../src/lib/cuadre';
@@ -427,10 +428,16 @@ export default function PublicRecipeScreen() {
           <View style={styles.itemsList}>
             {rows.map(({ item, state, totalQuantity, packagesUsed, subtotal }) => {
               const checked = state.checked;
-              const envText =
-                packagesUsed > 0
-                  ? `${packagesUsed.toLocaleString('es-EC', { maximumFractionDigits: 2 })} ${packagesUsed === 1 ? 'env.' : 'envs.'}`
-                  : null;
+              const breakdown = formatPackageBreakdown({
+                packagesUsed,
+                variantLabel: item.variantLabel,
+                variantSize: item.variantSize,
+                unitType: item.unitType,
+                dosePerTank: state.dosePerTank,
+                tanksCount: safeTanks,
+                totalQuantity,
+                isPerTank: true,
+              });
 
               return (
                 <View
@@ -455,7 +462,7 @@ export default function PublicRecipeScreen() {
                       >
                         {item.productName}
                       </Text>
-                      <Text style={styles.itemVariant}>{item.variantLabel}</Text>
+                      <Text style={styles.itemVariant}>Presentación: {item.variantLabel}</Text>
                     </View>
 
                     <Text style={[styles.itemCost, tabularNums, !checked && styles.itemNameStrike]}>
@@ -464,30 +471,35 @@ export default function PublicRecipeScreen() {
                   </View>
 
                   {checked ? (
-                    <View style={styles.itemBottom}>
-                      <View style={styles.doseControl}>
-                        <Pressable
-                          style={styles.miniStep}
-                          onPress={() => stepDose(item.id, item.unitType, -1)}
-                        >
-                          <Ionicons name="remove" size={14} color={colors.text} />
-                        </Pressable>
-                        <Text style={[styles.doseText, tabularNums]}>
-                          {state.dosePerTank} {item.unitType}/tqe
+                    <View style={styles.itemCalcBlock}>
+                      <View style={styles.needPill}>
+                        <Ionicons name="cube-outline" size={13} color={colors.primary} />
+                        <Text style={styles.needPillText}>
+                          Necesitas: {breakdown.packagesHeadline}
                         </Text>
-                        <Pressable
-                          style={styles.miniStep}
-                          onPress={() => stepDose(item.id, item.unitType, 1)}
-                        >
-                          <Ionicons name="add" size={14} color={colors.text} />
-                        </Pressable>
                       </View>
+                      <View style={styles.itemBottom}>
+                        <View style={styles.doseControl}>
+                          <Pressable
+                            style={styles.miniStep}
+                            onPress={() => stepDose(item.id, item.unitType, -1)}
+                          >
+                            <Ionicons name="remove" size={14} color={colors.text} />
+                          </Pressable>
+                          <Text style={[styles.doseText, tabularNums]}>
+                            {state.dosePerTank} {item.unitType}/tqe
+                          </Text>
+                          <Pressable
+                            style={styles.miniStep}
+                            onPress={() => stepDose(item.id, item.unitType, 1)}
+                          >
+                            <Ionicons name="add" size={14} color={colors.text} />
+                          </Pressable>
+                        </View>
 
-                      <View style={styles.qtyRight}>
                         <Text style={[styles.totalQtyText, tabularNums]}>
-                          Total: {formatSmartQty(totalQuantity, item.unitType)}
+                          {breakdown.equationLine}
                         </Text>
-                        {envText ? <Text style={styles.envBadge}>{envText}</Text> : null}
                       </View>
                     </View>
                   ) : null}
@@ -772,14 +784,31 @@ const styles = StyleSheet.create({
   itemNameStrike: { textDecorationLine: 'line-through', color: colors.textMuted },
   itemVariant: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
   itemCost: { fontSize: 15, color: colors.text },
+  itemCalcBlock: {
+    gap: 8,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.surfaceMuted,
+  },
+  needPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  needPillText: { fontFamily: fonts.sansBold, fontSize: 12, color: colors.primary },
   itemBottom: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
     gap: spacing.sm,
-    paddingTop: spacing.xs,
-    borderTopWidth: 1,
-    borderTopColor: colors.surfaceMuted,
   },
   doseControl: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   miniStep: {
@@ -793,9 +822,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   doseText: { fontSize: 12, color: colors.text },
-  qtyRight: { alignItems: 'flex-end', gap: 2 },
-  totalQtyText: { fontSize: 12, color: colors.primary },
-  envBadge: { fontFamily: fonts.sansMedium, fontSize: 11, color: colors.textMuted },
+  totalQtyText: { fontSize: 11, color: colors.textSecondary, flexShrink: 1 },
   summaryCard: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,

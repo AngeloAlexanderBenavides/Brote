@@ -355,6 +355,83 @@ export function getMajorUnitLabel(unitType: UnitType): string {
   return 'u';
 }
 
+export function formatSmartQuantity(value: string | number, unitType: UnitType): string {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return `0 ${unitType}`;
+  if (unitType === 'ml' && n >= 1000) {
+    return `${(n / 1000).toLocaleString('es-EC', { maximumFractionDigits: 2 })} L`;
+  }
+  if (unitType === 'g' && n >= 1000) {
+    return `${(n / 1000).toLocaleString('es-EC', { maximumFractionDigits: 2 })} kg`;
+  }
+  return `${n.toLocaleString('es-EC', { maximumFractionDigits: 2 })} ${unitType}`;
+}
+
+export interface PackageBreakdownResult {
+  packagesHeadline: string;
+  equationLine: string;
+  exactPackages: number;
+  buyPackages: number;
+  sizeLabel: string;
+}
+
+export function formatPackageBreakdown(params: {
+  packagesUsed: string | number;
+  variantLabel?: string | null;
+  variantSize: string | number;
+  unitType: UnitType;
+  dosePerTank?: string | number | null;
+  tanksCount?: string | number | null;
+  totalQuantity: string | number;
+  isPerTank: boolean;
+}): PackageBreakdownResult {
+  const sizeNum = Number(params.variantSize);
+  const fallbackSize =
+    Number.isFinite(sizeNum) && sizeNum > 0
+      ? formatSmartQuantity(sizeNum, params.unitType)
+      : params.unitType;
+
+  const rawLabel = params.variantLabel?.trim() ?? '';
+  const cleanedLabel = rawLabel
+    .replace(/^(envase|funda|frasco|botella|gal[oó]n|saco|unidad|presentaci[oó]n)\s+/i, '')
+    .trim();
+  const sizeLabel = cleanedLabel || fallbackSize;
+
+  const exactRaw = Number(params.packagesUsed);
+  const exact = Number.isFinite(exactRaw) && exactRaw >= 0 ? exactRaw : 0;
+  const rounded = Math.round(exact);
+  const isAlmostWhole = Math.abs(exact - rounded) < 0.015 && rounded >= 1;
+  const buyPackages = exact <= 0 ? 0 : isAlmostWhole ? rounded : Math.max(1, Math.ceil(exact));
+
+  let packagesHeadline: string;
+  if (buyPackages === 0) {
+    packagesHeadline = `0 envases de ${sizeLabel}`;
+  } else if (isAlmostWhole) {
+    packagesHeadline = `${rounded} ${rounded === 1 ? 'envase' : 'envases'} de ${sizeLabel}`;
+  } else {
+    const exactLabel = exact.toLocaleString('es-EC', { maximumFractionDigits: 2 });
+    packagesHeadline = `${buyPackages} ${buyPackages === 1 ? 'envase' : 'envases'} de ${sizeLabel} (usas ${exactLabel})`;
+  }
+
+  const tanksNum = Number(params.tanksCount ?? 0);
+  const doseNum = Number(params.dosePerTank ?? 0);
+  let equationLine: string;
+  if (params.isPerTank && Number.isFinite(tanksNum) && tanksNum > 0 && doseNum > 0) {
+    const tanksStr = tanksNum.toLocaleString('es-EC', { maximumFractionDigits: 1 });
+    equationLine = `${formatSmartQuantity(doseNum, params.unitType)}/tanque × ${tanksStr} ${tanksNum === 1 ? 'tanque' : 'tanques'} = ${formatSmartQuantity(params.totalQuantity, params.unitType)} total`;
+  } else {
+    equationLine = `Compra individual · ${formatSmartQuantity(params.totalQuantity, params.unitType)} en total`;
+  }
+
+  return {
+    packagesHeadline,
+    equationLine,
+    exactPackages: exact,
+    buyPackages,
+    sizeLabel,
+  };
+}
+
 export const CATEGORY_LABELS: Record<string, string> = {
   herbicida: 'Herbicida',
   insecticida: 'Insecticida',

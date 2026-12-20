@@ -15,6 +15,7 @@ import { Decimal } from 'decimal.js';
 import {
   calculateTankProductCuadre,
   formatMoney,
+  formatPackageBreakdown,
   normalizeDecimalInput,
   type UnitType,
 } from '../lib/cuadre';
@@ -104,12 +105,29 @@ export function CartCheckoutSheet({
                 }
         );
         total = total.plus(new Decimal(res.totalCost));
-        const doseLabel = useTanks
-          ? `${formatSmartQty(res.dosePerTank, item.unitType)}/tanque → ${formatSmartQty(res.totalQuantity, item.unitType)} total`
-          : `${item.variantLabel} · ${formatSmartQty(res.totalQuantity, item.unitType)} total`;
-        return { item, subtotal: res.totalCost, doseLabel };
+        const breakdown = formatPackageBreakdown({
+          packagesUsed: res.packagesUsed,
+          variantLabel: item.variantLabel,
+          variantSize: item.variantSize,
+          unitType: item.unitType,
+          dosePerTank: res.dosePerTank,
+          tanksCount: useTanks ? safeTanks : 1,
+          totalQuantity: res.totalQuantity,
+          isPerTank: useTanks,
+        });
+        return {
+          item,
+          subtotal: res.totalCost,
+          packagesHeadline: breakdown.packagesHeadline,
+          equationLine: breakdown.equationLine,
+        };
       } catch {
-        return { item, subtotal: '0.00', doseLabel: formatDoseSummary(item) };
+        return {
+          item,
+          subtotal: '0.00',
+          packagesHeadline: item.variantLabel,
+          equationLine: formatDoseSummary(item),
+        };
       }
     });
 
@@ -193,42 +211,45 @@ export function CartCheckoutSheet({
 
               {/* Clean Receipt List */}
               <View style={styles.receiptCard}>
-                {computed.rows.map(({ item, subtotal, doseLabel }, idx) => (
-                  <View
-                    key={item.localKey}
-                    style={[
-                      styles.receiptRow,
-                      idx > 0 && styles.receiptBorder,
-                    ]}
-                  >
-                    <Pressable
-                      style={styles.receiptInfo}
-                      onPress={() => {
-                        onClose();
-                        onEditItem(item);
-                      }}
+                {computed.rows.map(
+                  ({ item, subtotal, packagesHeadline, equationLine }, idx) => (
+                    <View
+                      key={item.localKey}
+                      style={[
+                        styles.receiptRow,
+                        idx > 0 && styles.receiptBorder,
+                      ]}
                     >
-                      <Text style={styles.itemName} numberOfLines={1}>
-                        {item.productName}
-                      </Text>
-                      <Text style={styles.itemMeta} numberOfLines={1}>
-                        {item.variantLabel} · {doseLabel}
-                      </Text>
-                    </Pressable>
-                    <View style={styles.receiptRight}>
-                      <Text style={[styles.itemSubtotal, tabularNums]}>
-                        {formatMoney(subtotal)}
-                      </Text>
                       <Pressable
-                        onPress={() => onRemoveItem(item.localKey)}
-                        hitSlop={8}
-                        accessibilityLabel={`Quitar ${item.productName}`}
+                        style={styles.receiptInfo}
+                        onPress={() => {
+                          onClose();
+                          onEditItem(item);
+                        }}
                       >
-                        <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                        <Text style={styles.itemName} numberOfLines={1}>
+                          {item.productName}
+                        </Text>
+                        <View style={styles.pkgPill}>
+                          <Text style={styles.pkgPillText}>{packagesHeadline}</Text>
+                        </View>
+                        <Text style={[styles.itemMeta, tabularNums]}>{equationLine}</Text>
                       </Pressable>
+                      <View style={styles.receiptRight}>
+                        <Text style={[styles.itemSubtotal, tabularNums]}>
+                          {formatMoney(subtotal)}
+                        </Text>
+                        <Pressable
+                          onPress={() => onRemoveItem(item.localKey)}
+                          hitSlop={8}
+                          accessibilityLabel={`Quitar ${item.productName}`}
+                        >
+                          <Ionicons name="trash-outline" size={16} color={colors.danger} />
+                        </Pressable>
+                      </View>
                     </View>
-                  </View>
-                ))}
+                  )
+                )}
 
                 {computed.perTank ? (
                   <View style={styles.avgRow}>
@@ -461,9 +482,19 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
   },
-  receiptInfo: { flex: 1, gap: 2 },
+  receiptInfo: { flex: 1, minWidth: 0, gap: 4 },
   itemName: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.text },
-  itemMeta: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
+  pkgPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  pkgPillText: { fontFamily: fonts.sansBold, fontSize: 11, color: colors.primary },
+  itemMeta: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted },
   receiptRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   itemSubtotal: { fontSize: 14, color: colors.text },
   avgRow: {

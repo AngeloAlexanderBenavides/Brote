@@ -24,7 +24,12 @@ import {
   listMyRecipes,
   type SharedRecipe,
 } from '../../src/lib/api';
-import { calculateTankProductCuadre, formatMoney, normalizeDecimalInput } from '../../src/lib/cuadre';
+import {
+  calculateTankProductCuadre,
+  formatMoney,
+  formatPackageBreakdown,
+  normalizeDecimalInput,
+} from '../../src/lib/cuadre';
 import { getRecipeShareUrl, shareRecipeLink } from '../../src/lib/shareRecipe';
 import { ResponsiveFrame, useResponsive } from '../../src/theme/responsive';
 import {
@@ -214,7 +219,12 @@ export default function CreateRecipeScreen() {
       setCreatedRecipe(res.recipe);
       setMyRecipes((prev) => [res.recipe, ...prev]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'No se pudo generar el enlace.');
+      const rawMsg = err instanceof Error ? err.message : '';
+      if (/failed to fetch|network request failed|networkerror/i.test(rawMsg)) {
+        setError('Necesitas conexión a internet para generar el enlace compartible.');
+      } else {
+        setError(rawMsg || 'No se pudo generar el enlace.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -319,27 +329,83 @@ export default function CreateRecipeScreen() {
             {cartItems.length > 0 ? (
               <View style={[styles.selectedCard, shadows.card]}>
                 <Text style={styles.sectionEyebrow}>
-                  PRODUCTOS INCLUIDOS ({cartItems.length})
+                  PRODUCTOS INCLUIDOS ({cartItems.length}) · {safeTanks}{' '}
+                  {safeTanks === 1 ? 'tanque' : 'tanques'}
                 </Text>
-                {cartItems.map((item) => (
-                  <View key={item.localKey} style={styles.selRow}>
-                    <View style={styles.selInfo}>
-                      <Text style={styles.selName}>{item.productName}</Text>
-                      <Text style={styles.selMeta}>
-                        {item.variantLabel} · {item.value} {item.unitType}
-                        {item.inputMode === 'per_tank' ? '/tqe' : ''}
-                      </Text>
+                {cartItems.map((item) => {
+                  let subtotal = '0.00';
+                  let packagesHeadline = item.variantLabel;
+                  let equationLine = `${item.value} ${item.unitType}${item.inputMode === 'per_tank' ? '/tanque' : ''}`;
+                  try {
+                    const calc = calculateTankProductCuadre(
+                      item.inputMode === 'packages'
+                        ? {
+                            inputMode: 'packages',
+                            tanksCount: safeTanks,
+                            variantSize: item.variantSize,
+                            unitPrice: item.unitPrice,
+                            packagesUsed: item.value,
+                          }
+                        : item.inputMode === 'total'
+                          ? {
+                              inputMode: 'total',
+                              tanksCount: safeTanks,
+                              variantSize: item.variantSize,
+                              unitPrice: item.unitPrice,
+                              totalQuantity: item.value,
+                            }
+                          : {
+                              inputMode: 'per_tank',
+                              tanksCount: safeTanks,
+                              variantSize: item.variantSize,
+                              unitPrice: item.unitPrice,
+                              dosePerTank: item.value,
+                            }
+                    );
+                    subtotal = calc.totalCost;
+                    const breakdown = formatPackageBreakdown({
+                      packagesUsed: calc.packagesUsed,
+                      variantLabel: item.variantLabel,
+                      variantSize: item.variantSize,
+                      unitType: item.unitType,
+                      dosePerTank: calc.dosePerTank,
+                      tanksCount: safeTanks,
+                      totalQuantity: calc.totalQuantity,
+                      isPerTank: true,
+                    });
+                    packagesHeadline = breakdown.packagesHeadline;
+                    equationLine = breakdown.equationLine;
+                  } catch {
+                    // keep fallback labels
+                  }
+
+                  return (
+                    <View key={item.localKey} style={styles.selRow}>
+                      <View style={styles.selInfo}>
+                        <View style={styles.selTopRow}>
+                          <Text style={styles.selName} numberOfLines={1}>
+                            {item.productName}
+                          </Text>
+                          <Text style={[styles.selCost, tabularNums]}>
+                            {formatMoney(subtotal)}
+                          </Text>
+                        </View>
+                        <View style={styles.pkgPill}>
+                          <Text style={styles.pkgPillText}>{packagesHeadline}</Text>
+                        </View>
+                        <Text style={[styles.selMeta, tabularNums]}>{equationLine}</Text>
+                      </View>
+                      <Pressable
+                        onPress={() =>
+                          setCartItems((prev) => prev.filter((x) => x.localKey !== item.localKey))
+                        }
+                        hitSlop={8}
+                      >
+                        <Ionicons name="trash-outline" size={17} color={colors.danger} />
+                      </Pressable>
                     </View>
-                    <Pressable
-                      onPress={() =>
-                        setCartItems((prev) => prev.filter((x) => x.localKey !== item.localKey))
-                      }
-                      hitSlop={8}
-                    >
-                      <Ionicons name="trash-outline" size={17} color={colors.danger} />
-                    </Pressable>
-                  </View>
-                ))}
+                  );
+                })}
               </View>
             ) : null}
 
@@ -607,9 +673,21 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
   },
-  selInfo: { flex: 1, gap: 1 },
-  selName: { fontFamily: fonts.sansBold, fontSize: 13, color: colors.text },
-  selMeta: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
+  selInfo: { flex: 1, minWidth: 0, gap: 4 },
+  selTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  selName: { flex: 1, fontFamily: fonts.sansBold, fontSize: 13, color: colors.text },
+  selCost: { fontSize: 13, color: colors.text },
+  pkgPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accentBorder,
+    borderRadius: radii.pill,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  pkgPillText: { fontFamily: fonts.sansBold, fontSize: 11, color: colors.primary },
+  selMeta: { fontFamily: fonts.sans, fontSize: 11, color: colors.textMuted },
   recentWrap: { gap: spacing.xs },
   recentChip: {
     backgroundColor: colors.card,

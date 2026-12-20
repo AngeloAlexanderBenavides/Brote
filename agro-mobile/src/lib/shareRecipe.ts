@@ -1,6 +1,5 @@
 import { Platform, Share } from 'react-native';
 import type { SharedRecipe } from './api';
-import { calculateTankProductCuadre, formatMoney } from './cuadre';
 
 export function getRecipeShareUrl(code: string): string {
   const cleanCode = code.trim().toUpperCase();
@@ -14,7 +13,10 @@ export function getRecipeShareUrl(code: string): string {
   return `brote://r/${cleanCode}`;
 }
 
-export function formatRecipeShareText(recipe: SharedRecipe): string {
+export function formatRecipeShareText(
+  recipe: SharedRecipe,
+  options?: { includeUrl?: boolean }
+): string {
   const url = getRecipeShareUrl(recipe.code);
   const metaParts = [
     recipe.cropType,
@@ -22,49 +24,34 @@ export function formatRecipeShareText(recipe: SharedRecipe): string {
     recipe.areaValue ? `${recipe.areaValue} ${recipe.areaUnit ?? 'ha'}` : null,
   ].filter(Boolean);
 
-  let total = 0;
-  const lines = recipe.items.map((item) => {
-    try {
-      const calc = calculateTankProductCuadre({
-        inputMode: 'per_tank',
-        tanksCount: recipe.tanksCount,
-        variantSize: item.variantSize,
-        unitPrice: item.unitPrice,
-        dosePerTank: item.dosePerTank,
-      });
-      total += Number(calc.totalCost);
-      return `• ${item.productName}: ${item.dosePerTank} ${item.unitType}/tanque (${calc.totalQuantity} ${item.unitType} total)`;
-    } catch {
-      return `• ${item.productName}: ${item.dosePerTank} ${item.unitType}/tanque`;
-    }
-  });
+  const count = recipe.items.length;
+  const tanksLabel = `${recipe.tanksCount} ${recipe.tanksCount === 1 ? 'tanque' : 'tanques'} de ${recipe.tankCapacityLiters} L`;
+  const summaryLine = `${count} ${count === 1 ? 'producto' : 'productos'} · ${tanksLabel}`;
 
-  const header = [
-    `Lista de insumos Brote — ${recipe.title}`,
+  const lines = [
+    'Te comparto una lista de insumos en Brote 🌿',
+    recipe.title,
     metaParts.length > 0 ? metaParts.join(' · ') : null,
-    `Base: ${recipe.tanksCount} ${recipe.tanksCount === 1 ? 'tanque' : 'tanques'} de ${recipe.tankCapacityLiters} L`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+    summaryLine,
+    '',
+    'Abre el enlace para ver las dosis, cuántos envases necesitas y ajustar los tanques:',
+  ].filter((line): line is string => line !== null);
 
   const body = lines.join('\n');
-  const totalLine = total > 0 ? `\nEstimado total: ${formatMoney(total)}` : '';
-  const footer = `\n\nAjusta los tanques o restablece la mezcla original aquí:\n${url}`;
-
-  return `${header}\n\n${body}${totalLine}${footer}`;
+  return options?.includeUrl === false ? body : `${body}\n${url}`;
 }
 
 export async function shareRecipeLink(recipe: SharedRecipe): Promise<'shared' | 'copied'> {
-  const message = formatRecipeShareText(recipe);
   const url = getRecipeShareUrl(recipe.code);
 
   if (Platform.OS === 'web') {
     const nav = typeof navigator !== 'undefined' ? navigator : undefined;
     if (nav && typeof nav.share === 'function') {
       try {
+        // includeUrl: false evita que WhatsApp duplique el enlace cuando se pasa `url` aparte
         await nav.share({
           title: recipe.title,
-          text: message,
+          text: formatRecipeShareText(recipe, { includeUrl: false }),
           url,
         });
         return 'shared';
@@ -73,7 +60,7 @@ export async function shareRecipeLink(recipe: SharedRecipe): Promise<'shared' | 
       }
     }
     if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
-      await nav.clipboard.writeText(message);
+      await nav.clipboard.writeText(formatRecipeShareText(recipe, { includeUrl: true }));
       return 'copied';
     }
     return 'copied';
@@ -81,7 +68,7 @@ export async function shareRecipeLink(recipe: SharedRecipe): Promise<'shared' | 
 
   await Share.share({
     title: recipe.title,
-    message,
+    message: formatRecipeShareText(recipe, { includeUrl: true }),
     url,
   });
   return 'shared';
