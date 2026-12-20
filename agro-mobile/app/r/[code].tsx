@@ -64,7 +64,7 @@ export default function PublicRecipeScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const router = useRouter();
   const { horizontalPadding, topSafe, bottomSafe } = useResponsive();
-  const { session, offlineAuthorized, user, profile, setPendingRecipeCode, refreshPendingCount } =
+  const { session, offlineAuthorized, user, profile, setPendingReturnPath, refreshPendingCount } =
     useAuthStore();
 
   const [recipe, setRecipe] = useState<SharedRecipe | null>(null);
@@ -314,8 +314,15 @@ export default function PublicRecipeScreen() {
   const handleOpenSaveFlow = () => {
     if (!recipe) return;
     if (!isApprovedUser || !user) {
-      setPendingRecipeCode(recipe.code);
-      router.push('/(auth)/login');
+      setPendingReturnPath(`/r/${recipe.code}`);
+      router.push({
+        pathname: '/welcome-save',
+        params: {
+          type: 'recipe',
+          code: recipe.code,
+          title: recipe.title,
+        },
+      });
       return;
     }
     setCrops(listCropsWithTotals(user.id));

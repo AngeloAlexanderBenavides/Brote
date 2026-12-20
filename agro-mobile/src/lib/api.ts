@@ -202,6 +202,80 @@ export interface CreateSharedRecipePayload {
   items: SharedRecipeItem[];
 }
 
+export interface SharedCropInvestmentItem {
+  id: string;
+  entryType: 'product' | 'other_expense';
+  occurredAt: string;
+  productId: string | null;
+  productVariantId: string | null;
+  productNameSnapshot: string | null;
+  customLabel: string | null;
+  unitType: 'ml' | 'g' | 'u' | null;
+  variantSize: number | null;
+  unitPrice: number | null;
+  packagesUsed: number | null;
+  dosePerTank: number | null;
+  totalQuantity: number | null;
+  totalCost: number;
+  notes: string | null;
+}
+
+export interface SharedCropApplication {
+  id: string;
+  title: string;
+  tanksCount: number;
+  tankCapacityLiters: number;
+  occurredAt: string;
+  notes: string | null;
+  totalCost: number;
+  items: SharedCropInvestmentItem[];
+}
+
+export interface SharedCropSnapshot {
+  summary: {
+    totalInvested: string;
+    productsTotal: string;
+    otherExpensesTotal: string;
+    tanksTotal: number;
+    applicationsCount?: number;
+    standaloneCount?: number;
+  };
+  applications: SharedCropApplication[];
+  standaloneInvestments: SharedCropInvestmentItem[];
+}
+
+export interface SharedCrop {
+  id: string;
+  code: string;
+  userId: string;
+  authorName: string;
+  name: string;
+  projectType: string;
+  cropType: string | null;
+  location: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  areaValue: number | null;
+  areaUnit: 'ha' | 'm2' | null;
+  startedAt: string;
+  snapshot: SharedCropSnapshot;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateSharedCropPayload {
+  name: string;
+  projectType?: string;
+  cropType?: string | null;
+  location?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+  areaValue?: number | null;
+  areaUnit?: 'ha' | 'm2' | null;
+  startedAt?: string;
+  snapshot: SharedCropSnapshot;
+}
+
 async function getAccessToken(): Promise<string> {
   const { data, error } = await supabase.auth.getSession();
   if (error || !data.session?.access_token) {
@@ -318,6 +392,21 @@ export function fetchPublicRecipe(code: string): Promise<{ recipe: SharedRecipe 
 
 export function listMyRecipes(): Promise<{ recipes: SharedRecipe[] }> {
   return apiFetch<{ recipes: SharedRecipe[] }>('/api/v1/recipes');
+}
+
+export function createSharedCrop(
+  payload: CreateSharedCropPayload
+): Promise<{ sharedCrop: SharedCrop }> {
+  return apiFetch<{ sharedCrop: SharedCrop }>('/api/v1/shared-crops', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function fetchPublicSharedCrop(code: string): Promise<{ sharedCrop: SharedCrop }> {
+  return publicFetch<{ sharedCrop: SharedCrop }>(
+    `/api/v1/shared-crops/${encodeURIComponent(code.trim().toUpperCase())}`
+  );
 }
 
 export function fetchCatalogSync(since?: string | null): Promise<CatalogSyncResponse> {

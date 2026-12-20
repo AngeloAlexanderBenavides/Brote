@@ -246,6 +246,31 @@ function mapRecipe(row: Record<string, unknown>) {
   };
 }
 
+function mapSharedCrop(row: Record<string, unknown>) {
+  const snapshot =
+    row.snapshot_json && typeof row.snapshot_json === "object"
+      ? (row.snapshot_json as Record<string, unknown>)
+      : { summary: {}, applications: [], standaloneInvestments: [] };
+  return {
+    id: row.id,
+    code: row.code,
+    userId: row.user_id,
+    authorName: row.author_name,
+    name: row.name,
+    projectType: row.project_type ?? "siembra",
+    cropType: row.crop_type ?? null,
+    location: row.location ?? null,
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
+    areaValue: row.area_value != null ? Number(row.area_value) : null,
+    areaUnit: row.area_unit ?? null,
+    startedAt: row.started_at,
+    snapshot,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
 function getAdminClient(): SupabaseClient {
   return createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
@@ -513,6 +538,24 @@ Deno.serve(async (req: Request) => {
       return json({ recipe: mapRecipe(row) });
     }
 
+    // GET /api/v1/shared-crops/:code (pública, gratis sin login)
+    const publicSharedCropMatch = path.match(/^\/api\/v1\/shared-crops\/([^/]+)$/);
+    if (method === "GET" && publicSharedCropMatch) {
+      const code = decodeURIComponent(publicSharedCropMatch[1]).trim().toUpperCase();
+      if (!code || code.length < 4 || code.length > 16) {
+        return json({ error: "Cultivo compartido no encontrado o enlace inválido." }, 404);
+      }
+      const { data: row, error } = await admin
+        .from("shared_crops")
+        .select("*")
+        .eq("code", code)
+        .maybeSingle();
+      if (error || !row) {
+        return json({ error: "Cultivo compartido no encontrado o enlace inválido." }, 404);
+      }
+      return json({ sharedCrop: mapSharedCrop(row) });
+    }
+
     // ── AUTENTICADAS ──────────────────────────────────────────
     const authResult = await authenticateRequest(req, admin);
     if ("response" in authResult) return authResult.response;
@@ -776,6 +819,134 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Receta no encontrada." }, 404);
       }
       await admin.from("shared_recipes").delete().eq("id", id);
+      return json({ deleted: true, id });
+    }
+
+    // GET /api/v1/shared-crops
+    if (method === "GET" && path === "/api/v1/shared-crops") {
+      const { data: rows, error } = await admin
+        .from("shared_crops")
+        .select("*")
+        .eq("user_id", authUser.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return json({ sharedCrops: (rows ?? []).map(mapSharedCrop) });
+    }
+
+    // POST /api/v1/shared-crops
+    if (method === "POST" && path === "/api/v1/shared-crops") {
+      const body = await readJsonBody(req);
+      const name = typeof body?.name === "string" ? body.name.trim().slice(0, 140) : "";
+      const snapshotRaw =
+        body?.snapshot && typeof body.snapshot === "object"
+          ? (body.snapshot as Record<string, unknown>)
+          : null;
+
+      if (!name || !snapshotRaw) {
+        return json({ error: "Datos inválidos para compartir el cultivo." }, 400);
+      }
+
+      const authorName =
+        typeof currentProfile.username === "string" && currentProfile.username
+          ? `@${currentProfile.username}`
+          : typeof currentProfile.full_name === "string" && currentProfile.full_name.trim()
+            ? currentProfile.full_name.trim()
+            : "Productor";
+
+      const areaValue = toPositiveStrOrNull(body?.areaValue, 4);
+      const areaUnit =
+        areaValue && VALID_AREA_UNITS.has(String(body?.areaUnit)) ? String(body?.areaUnit) : null;
+      const latNum = toFiniteNumber(body?.latitude);
+      const lngNum = toFiniteNumber(body?.longitude);
+      const lat = latNum !== null && latNum >= -90 && latNum <= 90 ? latNum.toFixed(6) : null;
+      const lng = lngNum !== null && lngNum >= -180 && lngNum <= 180 ? lngNum.toFixed(6) : null;
+      const startedAt = parseIsoDate(body?.startedAt)?.toISOString() ?? new Date().toISOString();
+      const projectType = VALID_PROJECT_TYPES.has(String(body?.projectType))
+        ? String(body?.projectType)
+        : "siembra";
+
+      const safeSummary =
+        snapshotRaw.summary && typeof snapshotRaw.summary === "object"
+          ? (snapshotRaw.summary as Record<string, unknown>)
+          : {};
+      const safeApps = Array.isArray(snapshotRaw.applications)
+        ? snapshotRaw.applications.slice(0, 200)
+        : [];
+      const safeStandalone = Array.isArray(snapshotRaw.standaloneInvestments)
+        ? snapshotRaw.standaloneInvestments.slice(0, 300)
+        : [];
+
+      const normalizedSnapshot = {
+        summary: {
+          totalInvested: toNonNegativeStr(safeSummary.totalInvested, 2),
+          productsTotal: toNonNegativeStr(safeSummary.productsTotal, 2),
+          otherExpensesTotal: toNonNegativeStr(safeSummary.otherExpensesTotal, 2),
+          tanksTotal: Number(toNonNegativeStr(safeSummary.tanksTotal, 2)),
+          applicationsCount: safeApps.length,
+          standaloneCount: safeStandalone.length,
+        },
+        applications: safeApps,
+        standaloneInvestments: safeStandalone,
+      };
+
+      const now = new Date().toISOString();
+      let created: Record<string, unknown> | null = null;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        const code = generateRecipeCode(8);
+        const { data, error } = await admin
+          .from("shared_crops")
+          .insert({
+            code,
+            user_id: authUser.id,
+            author_name: authorName,
+            name,
+            project_type: projectType,
+            crop_type:
+              typeof body?.cropType === "string" ? body.cropType.trim().slice(0, 80) || null : null,
+            location:
+              typeof body?.location === "string" ? body.location.trim().slice(0, 160) || null : null,
+            latitude: lat,
+            longitude: lng,
+            area_value: areaValue,
+            area_unit: areaUnit,
+            started_at: startedAt,
+            snapshot_json: normalizedSnapshot,
+            created_at: now,
+            updated_at: now,
+          })
+          .select("*")
+          .single();
+
+        if (!error && data) {
+          created = data;
+          break;
+        }
+        if (error?.code !== "23505" || attempt === 4) {
+          throw error;
+        }
+      }
+
+      if (!created) {
+        return json({ error: "No se pudo generar un código único." }, 500);
+      }
+      return json({ sharedCrop: mapSharedCrop(created) }, 201);
+    }
+
+    // DELETE /api/v1/shared-crops/:id
+    const delSharedCropMatch = path.match(/^\/api\/v1\/shared-crops\/([^/]+)$/);
+    if (method === "DELETE" && delSharedCropMatch) {
+      const id = delSharedCropMatch[1];
+      if (!isUuid(id)) return json({ error: "Cultivo compartido no encontrado." }, 404);
+      const { data: existing } = await admin
+        .from("shared_crops")
+        .select("id, user_id")
+        .eq("id", id)
+        .maybeSingle();
+      if (!existing || existing.user_id !== authUser.id) {
+        return json({ error: "Cultivo compartido no encontrado." }, 404);
+      }
+      await admin.from("shared_crops").delete().eq("id", id);
       return json({ deleted: true, id });
     }
 

@@ -25,8 +25,8 @@ import {
   getMajorUnitLabel,
 } from '../../src/lib/cuadre';
 import { captureCurrentLocation, getGpsAvailability, openInOpenStreetMap } from '../../src/lib/location';
-import { createSharedRecipe } from '../../src/lib/api';
-import { shareRecipeLink } from '../../src/lib/shareRecipe';
+import { createSharedCrop, createSharedRecipe, type SharedCropInvestmentItem } from '../../src/lib/api';
+import { shareCropLink, shareRecipeLink } from '../../src/lib/shareRecipe';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { ResponsiveFrame, useResponsive } from '../../src/theme/responsive';
 import {
@@ -105,6 +105,7 @@ export default function CropDetailScreen() {
   const [bannerText, setBannerText] = useState<string | null>(null);
   const [locating, setLocating] = useState(false);
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
+  const [sharingCrop, setSharingCrop] = useState(false);
 
   useEffect(() => {
     if (created === '1') {
@@ -270,6 +271,77 @@ export default function CropDetailScreen() {
     }
   };
 
+  const handleShareCrop = async () => {
+    if (!crop || sharingCrop) return;
+    setSharingCrop(true);
+    try {
+      const mapItem = (inv: InvestmentRow): SharedCropInvestmentItem => ({
+        id: inv.id,
+        entryType: inv.entryType === 'other_expense' ? 'other_expense' : 'product',
+        occurredAt: inv.occurredAt,
+        productId: inv.productId,
+        productVariantId: inv.productVariantId,
+        productNameSnapshot: inv.productNameSnapshot,
+        customLabel: inv.customLabel,
+        unitType: inv.unitType === 'g' ? 'g' : inv.unitType === 'u' ? 'u' : inv.unitType === 'ml' ? 'ml' : null,
+        variantSize: inv.variantSize != null ? Number(inv.variantSize) : null,
+        unitPrice: inv.unitPrice != null ? Number(inv.unitPrice) : null,
+        packagesUsed: inv.packagesUsed != null ? Number(inv.packagesUsed) : null,
+        dosePerTank: inv.dosePerTank != null ? Number(inv.dosePerTank) : null,
+        totalQuantity: inv.totalQuantity != null ? Number(inv.totalQuantity) : null,
+        totalCost: Number(inv.totalCost) || 0,
+        notes: inv.notes,
+      });
+
+      const standalone = investmentsList.filter((i) => !i.applicationId).map(mapItem);
+      const apps = appsList.map((a) => ({
+        id: a.id,
+        title: a.title,
+        tanksCount: Number(a.tanksCount) || 1,
+        tankCapacityLiters: Number(a.tankCapacityLiters) || 200,
+        occurredAt: a.occurredAt,
+        notes: a.notes,
+        totalCost: Number(a.totalCost) || 0,
+        items: a.investments.map(mapItem),
+      }));
+
+      const res = await createSharedCrop({
+        name: crop.name,
+        projectType: crop.projectType,
+        cropType: crop.cropType,
+        location: crop.location,
+        latitude: crop.latitude != null ? Number(crop.latitude) : null,
+        longitude: crop.longitude != null ? Number(crop.longitude) : null,
+        areaValue: crop.areaValue != null ? Number(crop.areaValue) : null,
+        areaUnit: crop.areaUnit === 'm2' ? 'm2' : crop.areaUnit === 'ha' ? 'ha' : null,
+        startedAt: crop.startedAt,
+        snapshot: {
+          summary: {
+            totalInvested: summary.totalInvested,
+            productsTotal: summary.productsTotal,
+            otherExpensesTotal: summary.otherExpensesTotal,
+            tanksTotal: Number(summary.tanksTotal) || 0,
+            applicationsCount: apps.length,
+            standaloneCount: standalone.length,
+          },
+          applications: apps,
+          standaloneInvestments: standalone,
+        },
+      });
+      const outcome = await shareCropLink(res.sharedCrop);
+      if (outcome === 'cancelled') return;
+      setBannerText(
+        outcome === 'copied'
+          ? `Enlace copiado para compartir (${res.sharedCrop.code}).`
+          : `Historial de siembra compartido (${res.sharedCrop.code}).`
+      );
+    } catch (err) {
+      setBannerText(err instanceof Error ? err.message : 'No se pudo compartir esta siembra.');
+    } finally {
+      setSharingCrop(false);
+    }
+  };
+
   const handleDeleteCrop = () => {
     if (!user || !crop) return;
     confirmDestructive('Eliminar registro', `¿Eliminar "${crop.name}" de tu lista?`, () => {
@@ -292,7 +364,35 @@ export default function CropDetailScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: '' }} />
+      <Stack.Screen
+        options={{
+          title: '',
+          headerRight: () => (
+            <Pressable
+              onPress={() => void handleShareCrop()}
+              disabled={sharingCrop}
+              hitSlop={8}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 5,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                borderRadius: radii.pill,
+                backgroundColor: colors.accentSoft,
+                borderWidth: 1,
+                borderColor: colors.accentBorder,
+                marginRight: 4,
+              }}
+            >
+              <Ionicons name="share-outline" size={15} color={colors.primary} />
+              <Text style={{ fontFamily: fonts.sansBold, fontSize: 12, color: colors.primary }}>
+                {sharingCrop ? 'Generando…' : 'Compartir'}
+              </Text>
+            </Pressable>
+          ),
+        }}
+      />
 
       <ScrollView
         contentContainerStyle={[

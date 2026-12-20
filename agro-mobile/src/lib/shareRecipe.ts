@@ -1,5 +1,5 @@
 import { Platform, Share } from 'react-native';
-import type { SharedRecipe } from './api';
+import type { SharedCrop, SharedRecipe } from './api';
 
 export function getRecipeShareUrl(code: string): string {
   const cleanCode = code.trim().toUpperCase();
@@ -106,6 +106,112 @@ export async function shareRecipeLink(
     const res = await Share.share({
       title: recipe.title,
       message: formatRecipeShareText(recipe, { includeUrl: true }),
+      url,
+    });
+    if (res.action === Share.dismissedAction) return 'cancelled';
+    return 'shared';
+  } catch {
+    return 'cancelled';
+  }
+}
+
+export function getCropShareUrl(code: string): string {
+  const cleanCode = code.trim().toUpperCase();
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.origin) {
+    return `${window.location.origin}/c/${cleanCode}`;
+  }
+  const baseWebUrl = (process.env.EXPO_PUBLIC_WEB_URL ?? '').replace(/\/$/, '');
+  if (baseWebUrl) {
+    return `${baseWebUrl}/c/${cleanCode}`;
+  }
+  return `brote://c/${cleanCode}`;
+}
+
+export function formatCropShareText(
+  sharedCrop: SharedCrop,
+  options?: { includeUrl?: boolean }
+): string {
+  const url = getCropShareUrl(sharedCrop.code);
+  const metaParts = [
+    sharedCrop.cropType,
+    sharedCrop.location,
+    sharedCrop.areaValue ? `${sharedCrop.areaValue} ${sharedCrop.areaUnit ?? 'ha'}` : null,
+  ].filter(Boolean);
+
+  const appsCount = sharedCrop.snapshot.applications?.length ?? 0;
+  const standaloneCount = sharedCrop.snapshot.standaloneInvestments?.length ?? 0;
+  const tanksTotal = Number(sharedCrop.snapshot.summary?.tanksTotal ?? 0);
+
+  const summaryBits: string[] = [];
+  if (appsCount > 0) {
+    summaryBits.push(`${appsCount} ${appsCount === 1 ? 'aplicación' : 'aplicaciones'}`);
+  }
+  if (tanksTotal > 0) {
+    summaryBits.push(
+      `${tanksTotal.toLocaleString('es-EC', { maximumFractionDigits: 1 })} ${tanksTotal === 1 ? 'tanque' : 'tanques'}`
+    );
+  }
+  if (standaloneCount > 0) {
+    summaryBits.push(
+      `${standaloneCount} ${standaloneCount === 1 ? 'registro suelto' : 'registros sueltos'}`
+    );
+  }
+
+  const lines = [
+    'Te comparto el historial de una siembra en Brote 🌿',
+    sharedCrop.name,
+    metaParts.length > 0 ? metaParts.join(' · ') : null,
+    summaryBits.length > 0 ? summaryBits.join(' · ') : null,
+    '',
+    'Abre el enlace para revisar todo lo que se le ha aplicado y su historial completo:',
+  ].filter((line): line is string => line !== null);
+
+  const body = lines.join('\n');
+  return options?.includeUrl === false ? body : `${body}\n${url}`;
+}
+
+export async function shareCropLink(
+  sharedCrop: SharedCrop
+): Promise<'shared' | 'copied' | 'cancelled'> {
+  const url = getCropShareUrl(sharedCrop.code);
+
+  if (Platform.OS === 'web') {
+    const nav = typeof navigator !== 'undefined' ? navigator : undefined;
+    if (nav && typeof nav.share === 'function') {
+      try {
+        await nav.share({
+          title: sharedCrop.name,
+          text: formatCropShareText(sharedCrop, { includeUrl: false }),
+          url,
+        });
+        return 'shared';
+      } catch (err) {
+        const errName =
+          typeof err === 'object' && err !== null && 'name' in err
+            ? String((err as { name?: string }).name)
+            : '';
+        if (errName === 'AbortError') {
+          return 'cancelled';
+        }
+      }
+    }
+
+    const fullText = formatCropShareText(sharedCrop, { includeUrl: true });
+    if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
+      try {
+        await nav.clipboard.writeText(fullText);
+        return 'copied';
+      } catch {
+        // Fallback silencioso si el documento perdió foco
+      }
+    }
+    return tryLegacyCopy(fullText) ? 'copied' : 'cancelled';
+  }
+
+  try {
+    const res = await Share.share({
+      title: sharedCrop.name,
+      message: formatCropShareText(sharedCrop, { includeUrl: true }),
       url,
     });
     if (res.action === Share.dismissedAction) return 'cancelled';

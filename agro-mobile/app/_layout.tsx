@@ -30,8 +30,8 @@ export default function RootLayout() {
     session,
     offlineAuthorized,
     profile,
-    pendingRecipeCode,
-    setPendingRecipeCode,
+    pendingReturnPath,
+    setPendingReturnPath,
     hasCompletedOnboarding,
     bootstrap,
   } = useAuthStore();
@@ -57,8 +57,8 @@ export default function RootLayout() {
     if (!appReady) return;
     const topSegment = segments[0];
 
-    // Las recetas compartidas (/r/[code]) son 100% públicas y gratuitas sin iniciar sesión
-    if (topSegment === 'r') return;
+    // Las listas (/r/[code]), cultivos compartidos (/c/[code]) y bienvenida (/welcome-save) son públicos
+    if (topSegment === 'r' || topSegment === 'c' || topSegment === 'welcome-save') return;
 
     const inAuthGroup = topSegment === '(auth)';
     const inOnboarding = topSegment === 'onboarding';
@@ -81,10 +81,10 @@ export default function RootLayout() {
       if (!hasCompletedOnboarding && !inOnboarding) {
         router.replace('/onboarding');
       } else if (hasCompletedOnboarding && (inAuthGroup || inOnboarding || inPending)) {
-        if (pendingRecipeCode) {
-          const code = pendingRecipeCode;
-          setPendingRecipeCode(null);
-          router.replace(`/r/${code}`);
+        if (pendingReturnPath) {
+          const target = pendingReturnPath;
+          setPendingReturnPath(null);
+          router.replace(target as '/(tabs)/crops');
         } else {
           router.replace('/(tabs)/crops');
         }
@@ -95,8 +95,8 @@ export default function RootLayout() {
     session,
     offlineAuthorized,
     profile,
-    pendingRecipeCode,
-    setPendingRecipeCode,
+    pendingReturnPath,
+    setPendingReturnPath,
     hasCompletedOnboarding,
     segments,
     router,
@@ -143,6 +143,14 @@ export default function RootLayout() {
         <Stack.Screen name="admin/users" options={{ title: 'Solicitudes de acceso' }} />
         <Stack.Screen
           name="r/[code]"
+          options={{ headerShown: false, animation: 'fade_from_bottom' }}
+        />
+        <Stack.Screen
+          name="c/[code]"
+          options={{ headerShown: false, animation: 'fade_from_bottom' }}
+        />
+        <Stack.Screen
+          name="welcome-save"
           options={{ headerShown: false, animation: 'fade_from_bottom' }}
         />
         <Stack.Screen

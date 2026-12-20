@@ -56,7 +56,7 @@ interface AuthState {
   user: User | null;
   profile: UserProfile | null;
   offlineAuthorized: boolean;
-  pendingRecipeCode: string | null;
+  pendingReturnPath: string | null;
   isReady: boolean;
   hasCompletedOnboarding: boolean;
   isOnline: boolean;
@@ -68,7 +68,7 @@ interface AuthState {
   catalogSyncMessage: string | null;
   syncStatusMessage: string | null;
   bootstrap: () => Promise<void>;
-  setPendingRecipeCode: (code: string | null) => void;
+  setPendingReturnPath: (path: string | null) => void;
   refreshProfile: () => Promise<UserProfile | null>;
   updateUsername: (username: string) => Promise<{ error: string | null }>;
   completeOnboarding: () => void;
@@ -94,7 +94,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   profile: null,
   offlineAuthorized: false,
-  pendingRecipeCode: null,
+  pendingReturnPath: null,
   isReady: false,
   hasCompletedOnboarding: false,
   isOnline: true,
@@ -106,7 +106,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   catalogSyncMessage: null,
   syncStatusMessage: null,
 
-  setPendingRecipeCode: (code) => set({ pendingRecipeCode: code }),
+  setPendingReturnPath: (path) => set({ pendingReturnPath: path }),
 
   bootstrap: async () => {
     try {
@@ -230,7 +230,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   refreshProfile: async () => {
     if (!get().session) return null;
     try {
-      // Si quedó un username pendiente tras confirmar correo, aplicarlo primero
+      const res = await fetchMe();
+      let latestProfile = res.profile;
+
       let pendingUsername = '';
       try {
         pendingUsername = getSyncMeta(PENDING_USERNAME_META_KEY) ?? '';
@@ -238,26 +240,41 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         pendingUsername = '';
       }
 
-      if (pendingUsername && isValidUsername(pendingUsername)) {
-        try {
-          const updated = await updateMe({ username: pendingUsername });
+      if (pendingUsername) {
+        const shouldApply = !latestProfile.username && isValidUsername(pendingUsername);
+        if (shouldApply) {
+          try {
+            const updated = await updateMe({ username: pendingUsername });
+            latestProfile = updated.profile;
+          } catch (err) {
+            // Si ya existe (409) o es inválido (400), no volver a reintentar en bucle
+            const status =
+              typeof err === 'object' && err !== null && 'status' in err
+                ? Number((err as { status?: number }).status)
+                : 0;
+            if (status !== 400 && status !== 409) {
+              console.warn('No se pudo aplicar el nombre de usuario pendiente:', err);
+            }
+          } finally {
+            try {
+              setSyncMeta(PENDING_USERNAME_META_KEY, '');
+            } catch {
+              // ignore
+            }
+          }
+        } else {
+          // El perfil ya tiene username (o es otra cuenta): limpiar clave pendiente
           try {
             setSyncMeta(PENDING_USERNAME_META_KEY, '');
           } catch {
             // ignore
           }
-          saveCachedProfile(updated.profile);
-          set({ profile: updated.profile });
-          return updated.profile;
-        } catch {
-          // Si falla (ej. conflicto), continuar trayendo el perfil actual
         }
       }
 
-      const res = await fetchMe();
-      saveCachedProfile(res.profile);
-      set({ profile: res.profile });
-      return res.profile;
+      saveCachedProfile(latestProfile);
+      set({ profile: latestProfile });
+      return latestProfile;
     } catch {
       return get().profile;
     }
@@ -302,6 +319,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signIn: async (identifier, password) => {
+    try {
+      setSyncMeta(PENDING_USERNAME_META_KEY, '');
+    } catch {
+      // ignore
+    }
     const trimmed = identifier.trim();
     const isEmail = trimmed.includes('@') && !trimmed.startsWith('@');
 
@@ -390,6 +412,11 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    try {
+      setSyncMeta(PENDING_USERNAME_META_KEY, '');
+    } catch {
+      // ignore
+    }
     try {
       await supabase.auth.signOut();
     } catch {
