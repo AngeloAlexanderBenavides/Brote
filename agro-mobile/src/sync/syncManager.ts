@@ -23,12 +23,18 @@ export interface FullSyncResult {
 
 export async function runFullSync(): Promise<FullSyncResult> {
   if (syncInFlight) {
-    return { ok: false, pushed: 0, pulled: 0, catalogUpdated: 0, message: 'Sincronización en curso' };
+    return { ok: false, pushed: 0, pulled: 0, catalogUpdated: 0, message: 'Guardando respaldo…' };
   }
 
   const net = await NetInfo.fetch();
   if (!net.isConnected) {
-    return { ok: false, pushed: 0, pulled: 0, catalogUpdated: 0, message: 'Sin conexión a internet' };
+    return {
+      ok: false,
+      pushed: 0,
+      pulled: 0,
+      catalogUpdated: 0,
+      message: 'Sin señal por ahora. Tus datos siguen seguros en este dispositivo.',
+    };
   }
 
   syncInFlight = true;
@@ -83,15 +89,21 @@ export async function runFullSync(): Promise<FullSyncResult> {
       serverTime: pullRes.serverTime,
       message:
         pushedTotal > 0 || pulledTotal > 0
-          ? `Sincronizado (${pushedTotal} subidos, ${pulledTotal} recibidos)`
-          : 'Todo sincronizado al día',
+          ? 'Respaldo completado'
+          : 'Todo guardado en la nube',
     };
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Error de sincronización';
     if (queuedIds.length > 0) {
       markSyncItemsFailed(queuedIds, msg);
     }
-    return { ok: false, pushed: 0, pulled: 0, catalogUpdated: 0, message: msg };
+    return {
+      ok: false,
+      pushed: 0,
+      pulled: 0,
+      catalogUpdated: 0,
+      message: 'Sin conexión por ahora. Tus datos siguen seguros en este dispositivo.',
+    };
   } finally {
     syncInFlight = false;
   }

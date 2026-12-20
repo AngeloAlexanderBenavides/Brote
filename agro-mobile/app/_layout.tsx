@@ -18,6 +18,7 @@ import {
 } from '@expo-google-fonts/jetbrains-mono';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { BrandMark } from '../src/components/BrandMark';
+import { initPwaInstallListener } from '../src/lib/pwaInstall';
 import { useAuthStore } from '../src/stores/useAuthStore';
 import { colors, fonts, spacing } from '../src/theme/tokens';
 
@@ -45,6 +46,7 @@ export default function RootLayout() {
   });
 
   useEffect(() => {
+    initPwaInstallListener();
     void bootstrap();
   }, [bootstrap]);
 

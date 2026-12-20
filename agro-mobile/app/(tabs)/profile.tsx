@@ -13,7 +13,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { BrandMark } from '../../src/components/BrandMark';
 import { ScreenFadeView } from '../../src/components/Motion';
-import { API_BASE_URL, fetchAdminUsers } from '../../src/lib/api';
+import { fetchAdminUsers } from '../../src/lib/api';
+import {
+  getPwaInstallState,
+  subscribePwaInstall,
+  triggerNativePwaInstall,
+  type PwaInstallState,
+} from '../../src/lib/pwaInstall';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { ResponsiveFrame, useResponsive } from '../../src/theme/responsive';
 import { colors, fonts, radii, shadows, spacing, tabularNums } from '../../src/theme/tokens';
@@ -28,7 +34,6 @@ export default function ProfileScreen() {
     isSyncing,
     pendingSyncCount,
     lastFullSyncAt,
-    lastCatalogSyncAt,
     syncStatusMessage,
     syncNow,
     updateUsername,
@@ -41,6 +46,15 @@ export default function ProfileScreen() {
   const [usernameDraft, setUsernameDraft] = useState('');
   const [savingUsername, setSavingUsername] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
+
+  const [pwaState, setPwaState] = useState<PwaInstallState>(() => getPwaInstallState());
+  const [installGuideOpen, setInstallGuideOpen] = useState(false);
+
+  useEffect(() => {
+    const syncState = () => setPwaState(getPwaInstallState());
+    syncState();
+    return subscribePwaInstall(syncState);
+  }, []);
 
   useEffect(() => {
     if (profile?.role !== 'admin') return;
@@ -59,13 +73,14 @@ export default function ProfileScreen() {
     };
   }, [profile?.role]);
 
-  const formattedFullSync = lastFullSyncAt
-    ? new Date(lastFullSyncAt).toLocaleString('es-EC')
-    : 'Aún no ejecutada';
-
-  const formattedCatSync = lastCatalogSyncAt
-    ? new Date(lastCatalogSyncAt).toLocaleString('es-EC')
-    : 'LP Agrícola listo offline';
+  const formattedLastBackup = lastFullSyncAt
+    ? new Date(lastFullSyncAt).toLocaleString('es-EC', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      })
+    : 'Pendiente';
 
   const displayName = profile?.username
     ? `@${profile.username}`
@@ -97,6 +112,19 @@ export default function ProfileScreen() {
     router.push('/onboarding');
   };
 
+  const handleInstallPress = async () => {
+    if (pwaState.canPromptNative) {
+      const outcome = await triggerNativePwaInstall();
+      if (outcome === 'unavailable') {
+        setInstallGuideOpen(true);
+      }
+      return;
+    }
+    setInstallGuideOpen(true);
+  };
+
+  const showInstallCard = pwaState.isWeb && !pwaState.isInstalled;
+
   return (
     <ScreenFadeView style={styles.screen}>
       <ScrollView
@@ -110,202 +138,290 @@ export default function ProfileScreen() {
           },
         ]}
       >
-      <ResponsiveFrame style={styles.frame}>
-        <View style={styles.header}>
-          <Text style={styles.pageTitle}>Perfil</Text>
-          <BrandMark size="sm" showWordmark={false} />
-        </View>
-
-        <View style={[styles.profileCard, shadows.card]}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{initials}</Text>
+        <ResponsiveFrame style={styles.frame}>
+          <View style={styles.header}>
+            <Text style={styles.pageTitle}>Perfil</Text>
+            <BrandMark size="sm" showWordmark={false} />
           </View>
-          <View style={styles.profileInfo}>
-            <Text style={styles.usernameTitle} numberOfLines={1}>
-              {displayName}
-            </Text>
-            <Text style={styles.meta} numberOfLines={1}>
-              {user?.email ?? 'Sin sesión'}
-            </Text>
-            {profile?.role === 'admin' ? (
-              <View style={styles.adminBadge}>
-                <Text style={styles.adminBadgeText}>Administrador</Text>
-              </View>
-            ) : null}
-          </View>
-          <Pressable
-            style={styles.editIconBtn}
-            onPress={openEditUsername}
-            hitSlop={8}
-            accessibilityLabel="Editar nombre de usuario"
-          >
-            <Ionicons name="pencil-outline" size={17} color={colors.primary} />
-          </Pressable>
-        </View>
 
-        <View style={[styles.menuCard, shadows.card]}>
-          <Pressable style={styles.menuItem} onPress={() => router.push('/recipes/create')}>
-            <View style={styles.menuLeft}>
-              <View style={styles.menuIcon}>
-                <Ionicons name="share-social-outline" size={18} color={colors.primary} />
-              </View>
-              <Text style={styles.menuLabel}>Crear lista compartible</Text>
+          <View style={[styles.profileCard, shadows.card]}>
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>{initials}</Text>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-
-          {profile?.role === 'admin' ? (
-            <Pressable
-              style={[styles.menuItem, styles.menuDivider]}
-              onPress={() => router.push('/admin/users')}
-            >
-              <View style={styles.menuLeft}>
-                <View style={[styles.menuIcon, { backgroundColor: colors.accentSoft }]}>
-                  <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
+            <View style={styles.profileInfo}>
+              <Text style={styles.usernameTitle} numberOfLines={1}>
+                {displayName}
+              </Text>
+              <Text style={styles.meta} numberOfLines={1}>
+                {user?.email ?? 'Sin sesión'}
+              </Text>
+              {profile?.role === 'admin' ? (
+                <View style={styles.adminBadge}>
+                  <Text style={styles.adminBadgeText}>Administrador</Text>
                 </View>
-                <Text style={styles.menuLabel}>Solicitudes de acceso</Text>
+              ) : null}
+            </View>
+            <Pressable
+              style={styles.editIconBtn}
+              onPress={openEditUsername}
+              hitSlop={8}
+              accessibilityLabel="Editar nombre de usuario"
+            >
+              <Ionicons name="pencil-outline" size={17} color={colors.primary} />
+            </Pressable>
+          </View>
+
+          {showInstallCard ? (
+            <Pressable
+              style={[styles.installCard, shadows.card]}
+              onPress={() => void handleInstallPress()}
+            >
+              <View style={styles.installIconTile}>
+                <Ionicons name="download-outline" size={22} color={colors.primary} />
               </View>
-              <View style={styles.menuRight}>
-                {pendingUsersCount > 0 ? (
-                  <View style={styles.pendingCountBadge}>
-                    <Text style={[styles.pendingCountText, tabularNums]}>{pendingUsersCount}</Text>
-                  </View>
-                ) : null}
-                <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+              <View style={styles.installInfo}>
+                <Text style={styles.installTitle}>Instalar Brote en tu teléfono</Text>
+                <Text style={styles.installSub}>
+                  Úsala como app en tu pantalla de inicio, más rápido y sin barra del navegador.
+                </Text>
+              </View>
+              <View style={styles.installPill}>
+                <Text style={styles.installPillText}>Instalar</Text>
               </View>
             </Pressable>
           ) : null}
 
-          <Pressable
-            style={[styles.menuItem, styles.menuDivider]}
-            onPress={handleReplayOnboarding}
-          >
-            <View style={styles.menuLeft}>
-              <View style={styles.menuIcon}>
-                <Ionicons name="book-outline" size={18} color={colors.primary} />
+          <View style={[styles.menuCard, shadows.card]}>
+            <Pressable style={styles.menuItem} onPress={() => router.push('/recipes/create')}>
+              <View style={styles.menuLeft}>
+                <View style={styles.menuIcon}>
+                  <Ionicons name="share-social-outline" size={18} color={colors.primary} />
+                </View>
+                <Text style={styles.menuLabel}>Crear lista compartible</Text>
               </View>
-              <Text style={styles.menuLabel}>Ver guía inicial de Brote</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-          </Pressable>
-        </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
 
-        <View style={[styles.card, shadows.card]}>
-          <Text style={styles.sectionTitle}>Sincronización</Text>
+            {profile?.role === 'admin' ? (
+              <Pressable
+                style={[styles.menuItem, styles.menuDivider]}
+                onPress={() => router.push('/admin/users')}
+              >
+                <View style={styles.menuLeft}>
+                  <View style={[styles.menuIcon, { backgroundColor: colors.accentSoft }]}>
+                    <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
+                  </View>
+                  <Text style={styles.menuLabel}>Solicitudes de acceso</Text>
+                </View>
+                <View style={styles.menuRight}>
+                  {pendingUsersCount > 0 ? (
+                    <View style={styles.pendingCountBadge}>
+                      <Text style={[styles.pendingCountText, tabularNums]}>{pendingUsersCount}</Text>
+                    </View>
+                  ) : null}
+                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                </View>
+              </Pressable>
+            ) : null}
 
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Conexión</Text>
-            <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: isOnline ? colors.successBg : colors.warningBg },
-              ]}
+            <Pressable
+              style={[styles.menuItem, styles.menuDivider]}
+              onPress={handleReplayOnboarding}
             >
+              <View style={styles.menuLeft}>
+                <View style={styles.menuIcon}>
+                  <Ionicons name="book-outline" size={18} color={colors.primary} />
+                </View>
+                <Text style={styles.menuLabel}>Ver guía inicial de Brote</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
+
+          <View style={[styles.card, shadows.card]}>
+            <Text style={styles.sectionTitle}>Respaldo en la nube</Text>
+
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Estado</Text>
               <View
                 style={[
-                  styles.statusDot,
-                  { backgroundColor: isOnline ? colors.success : colors.warning },
+                  styles.statusBadge,
+                  { backgroundColor: isOnline ? colors.successBg : colors.warningBg },
                 ]}
-              />
+              >
+                <View
+                  style={[
+                    styles.statusDot,
+                    { backgroundColor: isOnline ? colors.success : colors.warning },
+                  ]}
+                />
+                <Text
+                  style={[
+                    styles.statusText,
+                    { color: isOnline ? colors.success : colors.warning },
+                  ]}
+                >
+                  {isOnline ? 'Conectado' : 'Sin señal'}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Tus datos</Text>
               <Text
                 style={[
-                  styles.statusText,
-                  { color: isOnline ? colors.success : colors.warning },
+                  styles.rowValueSmall,
+                  {
+                    color: pendingSyncCount === 0 ? colors.success : colors.warning,
+                    fontFamily: fonts.sansBold,
+                  },
                 ]}
               >
-                {isOnline ? 'En línea' : 'Sin conexión'}
+                {pendingSyncCount === 0
+                  ? 'Todo guardado'
+                  : `${pendingSyncCount} ${pendingSyncCount === 1 ? 'cambio' : 'cambios'} por guardar`}
               </Text>
             </View>
+
+            <View style={styles.row}>
+              <Text style={styles.rowLabel}>Último respaldo</Text>
+              <Text style={[styles.rowValueSmall, tabularNums]}>{formattedLastBackup}</Text>
+            </View>
+
+            {syncStatusMessage ? <Text style={styles.notice}>{syncStatusMessage}</Text> : null}
+
+            <Pressable style={styles.syncBtn} onPress={syncNow} disabled={isSyncing}>
+              {isSyncing ? (
+                <ActivityIndicator color={colors.primary} />
+              ) : (
+                <>
+                  <Ionicons name="cloud-done-outline" size={17} color={colors.primary} />
+                  <Text style={styles.syncBtnText}>Guardar respaldo ahora</Text>
+                </>
+              )}
+            </Pressable>
           </View>
 
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Cambios pendientes</Text>
-            <Text style={[styles.rowValue, tabularNums]}>{pendingSyncCount}</Text>
-          </View>
-
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Última sincronización</Text>
-            <Text style={styles.rowValueSmall}>{formattedFullSync}</Text>
-          </View>
-
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Catálogo local</Text>
-            <Text style={styles.rowValueSmall}>{formattedCatSync}</Text>
-          </View>
-
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Servidor</Text>
-            <Text style={styles.rowValueSmall}>{API_BASE_URL}</Text>
-          </View>
-
-          {syncStatusMessage ? <Text style={styles.notice}>{syncStatusMessage}</Text> : null}
-
-          <Pressable style={styles.syncBtn} onPress={syncNow} disabled={isSyncing}>
-            {isSyncing ? (
-              <ActivityIndicator color={colors.primary} />
-            ) : (
-              <>
-                <Ionicons name="sync-outline" size={17} color={colors.primary} />
-                <Text style={styles.syncBtnText}>Sincronizar ahora</Text>
-              </>
-            )}
+          <Pressable style={styles.signOutBtn} onPress={signOut}>
+            <Ionicons name="log-out-outline" size={18} color={colors.danger} />
+            <Text style={styles.signOutText}>Cerrar sesión</Text>
           </Pressable>
-        </View>
+        </ResponsiveFrame>
 
-        <Pressable style={styles.signOutBtn} onPress={signOut}>
-          <Ionicons name="log-out-outline" size={18} color={colors.danger} />
-          <Text style={styles.signOutText}>Cerrar sesión</Text>
-        </Pressable>
-      </ResponsiveFrame>
-
-      <Modal
-        visible={editModalOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditModalOpen(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <Pressable style={styles.modalBackdrop} onPress={() => setEditModalOpen(false)} />
-          <View style={[styles.modalCard, shadows.floating]}>
-            <Text style={styles.modalTitle}>Nombre de usuario</Text>
-            <Text style={styles.modalSub}>
-              Así aparecerás en tus saludos y listas compartidas.
-            </Text>
-            <View style={styles.modalInputWrap}>
-              <Ionicons name="at-outline" size={18} color={colors.textMuted} />
-              <TextInput
-                style={styles.modalInput}
-                autoCapitalize="none"
-                autoCorrect={false}
-                placeholder="ej. angelo_campo"
-                placeholderTextColor={colors.textMuted}
-                value={usernameDraft}
-                onChangeText={setUsernameDraft}
-              />
+        {/* Modal editar usuario */}
+        <Modal
+          visible={editModalOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setEditModalOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable style={styles.modalBackdrop} onPress={() => setEditModalOpen(false)} />
+            <View style={[styles.modalCard, shadows.floating]}>
+              <Text style={styles.modalTitle}>Nombre de usuario</Text>
+              <Text style={styles.modalSub}>
+                Así aparecerás en tus saludos y listas compartidas.
+              </Text>
+              <View style={styles.modalInputWrap}>
+                <Ionicons name="at-outline" size={18} color={colors.textMuted} />
+                <TextInput
+                  style={styles.modalInput}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  placeholder="ej. angelo_campo"
+                  placeholderTextColor={colors.textMuted}
+                  value={usernameDraft}
+                  onChangeText={setUsernameDraft}
+                />
+              </View>
+              {usernameError ? <Text style={styles.modalError}>{usernameError}</Text> : null}
+              <View style={styles.modalActions}>
+                <Pressable
+                  style={styles.modalCancelBtn}
+                  onPress={() => setEditModalOpen(false)}
+                >
+                  <Text style={styles.modalCancelText}>Cancelar</Text>
+                </Pressable>
+                <Pressable
+                  style={styles.modalSaveBtn}
+                  onPress={handleSaveUsername}
+                  disabled={savingUsername}
+                >
+                  {savingUsername ? (
+                    <ActivityIndicator color={colors.surface} />
+                  ) : (
+                    <Text style={styles.modalSaveText}>Guardar</Text>
+                  )}
+                </Pressable>
+              </View>
             </View>
-            {usernameError ? <Text style={styles.modalError}>{usernameError}</Text> : null}
-            <View style={styles.modalActions}>
+          </View>
+        </Modal>
+
+        {/* Modal guía rápida de instalación en 2 pasos */}
+        <Modal
+          visible={installGuideOpen}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setInstallGuideOpen(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <Pressable style={styles.modalBackdrop} onPress={() => setInstallGuideOpen(false)} />
+            <View style={[styles.modalCard, shadows.floating]}>
+              <View style={styles.guideIconCircle}>
+                <Ionicons name="phone-portrait-outline" size={26} color={colors.primary} />
+              </View>
+              <Text style={styles.modalTitle}>Instala Brote en 2 pasos</Text>
+              <Text style={styles.modalSub}>
+                Quedará como una app normal en tu pantalla de inicio, sin alertas ni descargas
+                pesadas.
+              </Text>
+
+              {pwaState.device === 'ios' ? (
+                <View style={styles.stepsBox}>
+                  <View style={styles.stepRow}>
+                    <Text style={[styles.stepNum, tabularNums]}>1</Text>
+                    <Text style={styles.stepText}>
+                      Toca el botón <Text style={styles.stepBold}>Compartir</Text> (cuadro con flecha
+                      ↑) abajo en Safari.
+                    </Text>
+                  </View>
+                  <View style={styles.stepRow}>
+                    <Text style={[styles.stepNum, tabularNums]}>2</Text>
+                    <Text style={styles.stepText}>
+                      Elige <Text style={styles.stepBold}>“Agregar a pantalla de inicio”</Text> y
+                      toca <Text style={styles.stepBold}>Agregar</Text>.
+                    </Text>
+                  </View>
+                </View>
+              ) : (
+                <View style={styles.stepsBox}>
+                  <View style={styles.stepRow}>
+                    <Text style={[styles.stepNum, tabularNums]}>1</Text>
+                    <Text style={styles.stepText}>
+                      Toca el menú <Text style={styles.stepBold}>(⋮)</Text> arriba a la derecha de
+                      tu navegador.
+                    </Text>
+                  </View>
+                  <View style={styles.stepRow}>
+                    <Text style={[styles.stepNum, tabularNums]}>2</Text>
+                    <Text style={styles.stepText}>
+                      Elige <Text style={styles.stepBold}>“Instalar aplicación”</Text> o{' '}
+                      <Text style={styles.stepBold}>“Agregar a pantalla principal”</Text>.
+                    </Text>
+                  </View>
+                </View>
+              )}
+
               <Pressable
-                style={styles.modalCancelBtn}
-                onPress={() => setEditModalOpen(false)}
+                style={styles.guideCloseBtn}
+                onPress={() => setInstallGuideOpen(false)}
               >
-                <Text style={styles.modalCancelText}>Cancelar</Text>
-              </Pressable>
-              <Pressable
-                style={styles.modalSaveBtn}
-                onPress={handleSaveUsername}
-                disabled={savingUsername}
-              >
-                {savingUsername ? (
-                  <ActivityIndicator color={colors.surface} />
-                ) : (
-                  <Text style={styles.modalSaveText}>Guardar</Text>
-                )}
+                <Text style={styles.guideCloseText}>Entendido</Text>
               </Pressable>
             </View>
           </View>
-        </View>
-      </Modal>
+        </Modal>
       </ScrollView>
     </ScreenFadeView>
   );
@@ -360,6 +476,41 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  installCard: {
+    backgroundColor: '#EBF2EC',
+    borderRadius: radii.lg,
+    borderWidth: 1,
+    borderColor: '#CFE0D2',
+    padding: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  installIconTile: {
+    width: 44,
+    height: 44,
+    borderRadius: 14,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+  },
+  installInfo: { flex: 1, minWidth: 0, gap: 2 },
+  installTitle: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.primary },
+  installSub: {
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textSecondary,
+  },
+  installPill: {
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    flexShrink: 0,
+  },
+  installPillText: { fontFamily: fonts.sansBold, fontSize: 12, color: colors.surface },
   card: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,
@@ -377,11 +528,10 @@ const styles = StyleSheet.create({
   },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 },
   rowLabel: { fontFamily: fonts.sans, fontSize: 14, color: colors.textSecondary },
-  rowValue: { fontSize: 15, color: colors.text },
   rowValueSmall: {
     fontFamily: fonts.sansMedium,
-    fontSize: 12,
-    color: colors.textSecondary,
+    fontSize: 13,
+    color: colors.text,
     flexShrink: 1,
     textAlign: 'right',
   },
@@ -504,7 +654,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
   },
-  modalInput: { fontFamily: fonts.sans, flex: 1, fontSize: 15, color: colors.text },
+  modalInput: { fontFamily: fonts.sans, flex: 1, minWidth: 0, fontSize: 15, color: colors.text },
   modalError: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.danger },
   modalActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   modalCancelBtn: {
@@ -525,4 +675,50 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   modalSaveText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.surface },
+  guideIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#EBF2EC',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepsBox: {
+    backgroundColor: colors.surface,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.md,
+    gap: spacing.md,
+  },
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  stepNum: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: colors.primary,
+    color: colors.surface,
+    fontSize: 12,
+    textAlign: 'center',
+    lineHeight: 24,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  stepText: {
+    flex: 1,
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+  },
+  stepBold: { fontFamily: fonts.sansBold, color: colors.text },
+  guideCloseBtn: {
+    minHeight: 48,
+    borderRadius: radii.pill,
+    backgroundColor: colors.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: spacing.xs,
+  },
+  guideCloseText: { fontFamily: fonts.sansBold, fontSize: 14, color: colors.surface },
 });
