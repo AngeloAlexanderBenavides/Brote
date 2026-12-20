@@ -11,6 +11,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { BrandMark } from '../../src/components/BrandMark';
+import { InstallAppBanner } from '../../src/components/InstallAppBanner';
 import { AnimatedPressable, ScreenFadeView } from '../../src/components/Motion';
 import { listCropsWithTotals, type CropWithTotals } from '../../src/db/repositories';
 import { formatMoney } from '../../src/lib/cuadre';
@@ -168,6 +169,7 @@ export default function CropsScreen() {
         }
         ListHeaderComponent={
           <ResponsiveFrame style={styles.listHeader}>
+            <InstallAppBanner />
             {/* Balanced editorial typographic hero directly on #F3F1EB */}
             <View style={styles.editorialHero}>
               <View style={styles.heroLeft}>

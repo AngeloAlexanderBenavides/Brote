@@ -9,6 +9,44 @@ if (!fs.existsSync(distDir)) {
   process.exit(1);
 }
 
+// 1. Parchear dist/index.html con etiquetas PWA/WebAPK reales
+// (En Expo SPA mode "single", app/+html.tsx no se aplica automáticamente.)
+const indexPath = path.join(distDir, 'index.html');
+if (fs.existsSync(indexPath)) {
+  let html = fs.readFileSync(indexPath, 'utf8');
+
+  html = html.replace(/<html\s+lang="[^"]*"\s*>/i, '<html lang="es" translate="no">');
+
+  html = html.replace(
+    /html,\s*body\s*\{\s*height:\s*100%;\s*\}/i,
+    'html, body { height: 100%; background-color: #F3F1EB; }'
+  );
+
+  // Remover link favicon viejo si existe para no duplicar íconos pequeños
+  html = html.replace(/<link\s+rel="icon"\s+href="\/favicon\.ico"\s*\/?>/i, '');
+
+  const pwaTags = [
+    '<meta name="google" content="notranslate" />',
+    '<meta name="theme-color" content="#F3F1EB" />',
+    '<meta name="mobile-web-app-capable" content="yes" />',
+    '<meta name="apple-mobile-web-app-capable" content="yes" />',
+    '<meta name="apple-mobile-web-app-status-bar-style" content="default" />',
+    '<meta name="apple-mobile-web-app-title" content="Brote" />',
+    '<link rel="manifest" href="/manifest.json" />',
+    '<link rel="icon" type="image/svg+xml" href="/icon.svg" />',
+    '<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />',
+    '<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />',
+  ].join('\n    ');
+
+  if (!html.includes('rel="manifest"')) {
+    html = html.replace('</head>', `    ${pwaTags}\n  </head>`);
+  }
+
+  fs.writeFileSync(indexPath, html, 'utf8');
+  console.log('Patched dist/index.html with PWA standalone metadata.');
+}
+
+// 2. Generar dist/sw.js precacheando todo dist/ (incluyendo index.html ya parcheado)
 function walk(dir, base = dir) {
   const results = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

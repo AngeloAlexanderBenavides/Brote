@@ -10,7 +10,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co/functions/v1/brote-api",
         "EXPO_PUBLIC_SUPABASE_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS",
+        "EXPO_PUBLIC_WEB_URL": "https://brote-agro-mobile.vercel.app"
       }
     },
     "preview": {
@@ -21,7 +22,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co/functions/v1/brote-api",
         "EXPO_PUBLIC_SUPABASE_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS",
+        "EXPO_PUBLIC_WEB_URL": "https://brote-agro-mobile.vercel.app"
       }
     },
     "production": {
@@ -32,7 +34,8 @@
       "env": {
         "EXPO_PUBLIC_API_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co/functions/v1/brote-api",
         "EXPO_PUBLIC_SUPABASE_URL": "https://jkdtdxvhlrgicfhcuhid.supabase.co",
-        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS"
+        "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "sb_publishable_X5y-8eDRApMbPIwdqbEeiw_o-uIHZQS",
+        "EXPO_PUBLIC_WEB_URL": "https://brote-agro-mobile.vercel.app"
       }
     }
   },

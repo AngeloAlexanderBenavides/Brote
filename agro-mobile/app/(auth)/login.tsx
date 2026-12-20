@@ -13,6 +13,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { Link } from 'expo-router';
 import { BrandMark } from '../../src/components/BrandMark';
+import { InstallAppBanner } from '../../src/components/InstallAppBanner';
 import { useAuthStore } from '../../src/stores/useAuthStore';
 import { ResponsiveFrame, useResponsive } from '../../src/theme/responsive';
 import { colors, fonts, radii, shadows, spacing } from '../../src/theme/tokens';
@@ -141,6 +142,8 @@ export default function LoginScreen() {
               Crear cuenta
             </Link>
           </View>
+
+          <InstallAppBanner />
         </ResponsiveFrame>
       </ScrollView>
     </KeyboardAvoidingView>
