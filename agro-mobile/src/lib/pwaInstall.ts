@@ -61,6 +61,19 @@ export function initPwaInstallListener(): void {
     deferredPrompt = null;
     notify();
   });
+
+  if ('serviceWorker' in navigator) {
+    const registerSw = () => {
+      navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {
+        // Ignore registration errors in unsupported/private contexts
+      });
+    };
+    if (document.readyState === 'complete') {
+      registerSw();
+    } else {
+      window.addEventListener('load', registerSw, { once: true });
+    }
+  }
 }
 
 export function getPwaInstallState(): PwaInstallState {

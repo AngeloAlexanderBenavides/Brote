@@ -28,6 +28,7 @@ export default function RootLayout() {
   const {
     isReady,
     session,
+    offlineAuthorized,
     profile,
     pendingRecipeCode,
     setPendingRecipeCode,
@@ -62,20 +63,21 @@ export default function RootLayout() {
     const inAuthGroup = topSegment === '(auth)';
     const inOnboarding = topSegment === 'onboarding';
     const inPending = topSegment === 'pending-approval';
+    const hasAccess = Boolean(session || offlineAuthorized);
 
-    if (!session && !inAuthGroup) {
+    if (!hasAccess && !inAuthGroup) {
       router.replace('/(auth)/login');
       return;
     }
 
-    if (session && profile && profile.approvalStatus !== 'approved') {
+    if (hasAccess && profile && profile.approvalStatus !== 'approved') {
       if (!inPending) {
         router.replace('/pending-approval');
       }
       return;
     }
 
-    if (session && (!profile || profile.approvalStatus === 'approved')) {
+    if (hasAccess && (!profile || profile.approvalStatus === 'approved')) {
       if (!hasCompletedOnboarding && !inOnboarding) {
         router.replace('/onboarding');
       } else if (hasCompletedOnboarding && (inAuthGroup || inOnboarding || inPending)) {
@@ -91,6 +93,7 @@ export default function RootLayout() {
   }, [
     appReady,
     session,
+    offlineAuthorized,
     profile,
     pendingRecipeCode,
     setPendingRecipeCode,

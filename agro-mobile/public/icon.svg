@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <rect width="512" height="512" fill="#F3F1EB" />
+  <g transform="translate(88 76) scale(5.25)">
+    <!-- Upper-left seed leaf -->
+    <path d="M11 8C20 8 27 14 27 23C18 23 11 17 11 8Z" fill="#111513" />
+    <!-- Lower-left furrow lobe -->
+    <path d="M11 26C19 26 26.5 32.5 26.5 41.5V56C17.5 55.5 11 48 11 38V26Z" fill="#111513" />
+    <!-- Central sprouting pine leaf & stem -->
+    <path d="M30 56V32C30 18.5 39 8 53 8C53 21.5 45.5 31 35 35.5V56H30Z" fill="#1F3A2B" />
+    <!-- Lower-right B bowl lobe -->
+    <path d="M39 56V43C39 36.5 43.5 31.5 49.5 30C53.5 33.5 56 38.5 56 44C56 50.8 50.5 56 43.5 56H39Z" fill="#111513" />
+  </g>
+</svg>

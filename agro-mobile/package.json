@@ -42,7 +42,7 @@
     "typecheck": "tsc --noEmit",
     "build:apk": "npx eas-cli build --platform android --profile preview",
     "build:aab": "npx eas-cli build --platform android --profile production",
-    "build:web": "expo export --platform web"
+    "build:web": "expo export --platform web && node scripts/generate-sw.mjs"
   },
   "private": true
 }

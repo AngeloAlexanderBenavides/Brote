@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { Platform } from 'react-native';
 import type { Session, User } from '@supabase/supabase-js';
 import { initDatabase } from '../db/client';
 import {
@@ -54,6 +55,7 @@ interface AuthState {
   session: Session | null;
   user: User | null;
   profile: UserProfile | null;
+  offlineAuthorized: boolean;
   pendingRecipeCode: string | null;
   isReady: boolean;
   hasCompletedOnboarding: boolean;
@@ -91,6 +93,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   session: null,
   user: null,
   profile: null,
+  offlineAuthorized: false,
   pendingRecipeCode: null,
   isReady: false,
   hasCompletedOnboarding: false,
@@ -129,14 +132,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     })();
 
-    const { data } = await supabase.auth.getSession();
-    const cachedProfile = data.session ? readCachedProfile() : null;
-    const matchesUser = cachedProfile && data.session && cachedProfile.id === data.session.user.id;
+    const onlineNow =
+      Platform.OS === 'web' && typeof navigator !== 'undefined'
+        ? navigator.onLine !== false
+        : true;
+
+    const cachedProfile = readCachedProfile();
+    let activeSession: Session | null = null;
+    try {
+      const { data } = await supabase.auth.getSession();
+      activeSession = data.session ?? null;
+    } catch {
+      activeSession = null;
+    }
+
+    const canBootOffline =
+      !activeSession && cachedProfile !== null && cachedProfile.approvalStatus === 'approved';
+    const matchesUser =
+      cachedProfile && activeSession && cachedProfile.id === activeSession.user.id;
+
+    const resolvedUser: User | null = activeSession
+      ? activeSession.user
+      : canBootOffline && cachedProfile
+        ? ({ id: cachedProfile.id, email: cachedProfile.email } as User)
+        : null;
 
     set({
-      session: data.session ?? null,
-      user: data.session?.user ?? null,
-      profile: matchesUser ? cachedProfile : null,
+      session: activeSession,
+      user: resolvedUser,
+      profile: matchesUser || canBootOffline ? cachedProfile : null,
+      offlineAuthorized: canBootOffline,
+      isOnline: onlineNow,
       isReady: true,
       hasCompletedOnboarding: readMeta('brote_onboarding_v2') === 'true',
       lastCatalogSyncAt: readMeta('last_catalog_sync_at'),
@@ -147,9 +173,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     if (!authSubscriptionRegistered) {
       authSubscriptionRegistered = true;
       supabase.auth.onAuthStateChange((event, nextSession) => {
+        if (!nextSession && event !== 'SIGNED_OUT') {
+          const cached = readCachedProfile();
+          const stillOffline =
+            Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.onLine === false;
+          if (stillOffline && cached?.approvalStatus === 'approved') {
+            return;
+          }
+        }
+
         set({
           session: nextSession,
           user: nextSession?.user ?? null,
+          offlineAuthorized: false,
           ...(nextSession ? {} : { profile: null }),
         });
         // INITIAL_SESSION ya lo procesa bootstrap() una sola vez; evitar syncs duplicados
@@ -180,11 +216,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       });
     }
 
-    if (data.session) {
-      const prof = await get().refreshProfile();
-      if (prof?.approvalStatus === 'approved') {
-        void get().syncNow();
-      }
+    if (activeSession && onlineNow) {
+      void get()
+        .refreshProfile()
+        .then((prof) => {
+          if (prof?.approvalStatus === 'approved') {
+            void get().syncNow();
+          }
+        });
     }
   },
 
@@ -351,9 +390,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut();
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Allow local sign out even when offline
+    }
     saveCachedProfile(null);
-    set({ session: null, user: null, profile: null });
+    set({ session: null, user: null, profile: null, offlineAuthorized: false });
   },
 
   refreshCatalog: async () => {
