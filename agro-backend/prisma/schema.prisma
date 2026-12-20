@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model Profile {
+  id             String         @id @db.Uuid
+  email          String
+  username       String?
+  fullName       String?        @map("full_name")
+  role           String         @default("user")
+  approvalStatus String         @default("pending") @map("approval_status")
+  approvedAt     DateTime?      @map("approved_at") @db.Timestamptz(6)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime       @updatedAt @map("updated_at") @db.Timestamptz(6)
+  products       Product[]
+  crops          Crop[]
+  applications   Application[]
+  investments    Investment[]
+  sharedRecipes  SharedRecipe[]
+
+  @@map("profiles")
+}
+
+model SharedRecipe {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code               String   @unique
+  userId             String   @map("user_id") @db.Uuid
+  authorName         String   @map("author_name")
+  title              String
+  location           String?
+  cropType           String?  @map("crop_type")
+  areaValue          Decimal? @map("area_value") @db.Decimal(12, 4)
+  areaUnit           String?  @map("area_unit")
+  tanksCount         Decimal  @map("tanks_count") @db.Decimal(10, 2)
+  tankCapacityLiters Decimal  @default(200) @map("tank_capacity_liters") @db.Decimal(10, 2)
+  notes              String?
+  itemsJson          Json     @map("items_json")
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  profile            Profile  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("shared_recipes")
+}
+
+model Product {
+  id               String           @id @db.Uuid
+  userId           String?          @map("user_id") @db.Uuid
+  name             String
+  category         String
+  unitType         String           @map("unit_type")
+  activeIngredient String?          @map("active_ingredient")
+  recommendedDose  String?          @map("recommended_dose")
+  isActive         Boolean          @default(true) @map("is_active")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime?        @map("deleted_at") @db.Timestamptz(6)
+  profile          Profile?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variants         ProductVariant[]
+  investments      Investment[]
+
+  @@index([userId])
+  @@index([updatedAt])
+  @@index([userId, updatedAt])
+  @@map("products")
+}
+
+model ProductVariant {
+  id             String       @id @db.Uuid
+  productId      String       @map("product_id") @db.Uuid
+  sku            String?
+  label          String
+  unitType       String?      @map("unit_type")
+  sizeValue      Decimal      @map("size_value") @db.Decimal(14, 4)
+  pvpPrice       Decimal?     @map("pvp_price") @db.Decimal(12, 2)
+  netPrice       Decimal?     @map("net_price") @db.Decimal(12, 2)
+  referencePrice Decimal?     @map("reference_price") @db.Decimal(12, 2)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  product        Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  investments    Investment[]
+
+  @@index([productId])
+  @@index([updatedAt])
+  @@map("product_variants")
+}
+
+model Crop {
+  id           String        @id @db.Uuid
+  userId       String        @map("user_id") @db.Uuid
+  name         String
+  projectType  String        @default("siembra") @map("project_type")
+  location     String?
+  latitude     Decimal?      @db.Decimal(9, 6)
+  longitude    Decimal?      @db.Decimal(9, 6)
+  cropType     String?       @map("crop_type")
+  areaValue    Decimal?      @map("area_value") @db.Decimal(12, 4)
+  areaUnit     String?       @map("area_unit")
+  status       String        @default("active")
+  startedAt    DateTime      @default(now()) @map("started_at") @db.Timestamptz(6)
+  createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime?     @map("deleted_at") @db.Timestamptz(6)
+  profile      Profile       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+  investments  Investment[]
+
+  @@index([userId])
+  @@index([userId, updatedAt])
+  @@map("crops")
+}
+
+model Application {
+  id                 String       @id @db.Uuid
+  cropId             String       @map("crop_id") @db.Uuid
+  userId             String       @map("user_id") @db.Uuid
+  title              String
+  tanksCount         Decimal      @map("tanks_count") @db.Decimal(10, 2)
+  tankCapacityLiters Decimal      @default(200) @map("tank_capacity_liters") @db.Decimal(10, 2)
+  occurredAt         DateTime     @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  notes              String?
+  createdAt          DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime?    @map("deleted_at") @db.Timestamptz(6)
+  crop               Crop         @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  profile            Profile      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  investments        Investment[]
+
+  @@index([cropId])
+  @@index([userId])
+  @@index([userId, updatedAt])
+  @@map("applications")
+}
+
+model Investment {
+  id                  String          @id @db.Uuid
+  cropId              String          @map("crop_id") @db.Uuid
+  userId              String          @map("user_id") @db.Uuid
+  applicationId       String?         @map("application_id") @db.Uuid
+  entryType           String          @map("entry_type")
+  occurredAt          DateTime        @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  notes               String?
+  productId           String?         @map("product_id") @db.Uuid
+  productVariantId    String?         @map("product_variant_id") @db.Uuid
+  productNameSnapshot String?         @map("product_name_snapshot")
+  unitType            String?         @map("unit_type")
+  variantSize         Decimal?        @map("variant_size") @db.Decimal(14, 4)
+  unitPrice           Decimal?        @map("unit_price") @db.Decimal(12, 2)
+  packagesUsed        Decimal?        @map("packages_used") @db.Decimal(14, 6)
+  dosePerTank         Decimal?        @map("dose_per_tank") @db.Decimal(14, 4)
+  totalQuantity       Decimal?        @map("total_quantity") @db.Decimal(14, 4)
+  totalCost           Decimal         @map("total_cost") @db.Decimal(12, 2)
+  costPerUnit         Decimal?        @map("cost_per_unit") @db.Decimal(14, 6)
+  customLabel         String?         @map("custom_label")
+  createdAt           DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt           DateTime?       @map("deleted_at") @db.Timestamptz(6)
+  crop                Crop            @relation(fields: [cropId], references: [id], onDelete: Cascade)
+  profile             Profile         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  application         Application?    @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  product             Product?        @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productVariant      ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
+
+  @@index([cropId])
+  @@index([userId])
+  @@index([applicationId])
+  @@index([productId])
+  @@index([productVariantId])
+  @@index([userId, updatedAt])
+  @@map("investments")
+}

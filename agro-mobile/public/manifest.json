@@ -1,0 +1,19 @@
+{
+  "name": "Brote",
+  "short_name": "Brote",
+  "description": "Registro de siembras, mezclas por tanque, costos reales y listas compartibles para el campo.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F3F1EB",
+  "theme_color": "#F3F1EB",
+  "lang": "es",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+# Dependencias y compilaciones
+node_modules/
+dist/
+build/
+.expo/
+.vercel/
+coverage/
+web-build/
+expo-env.d.ts
+
+# Secretos y variables locales (NUNCA subir .env)
+.env
+.env.*
+!**/.env.example
+
+# Archivos locales / temporales / binarios
+.agents/
+skills-lock.json
+*.xlsx
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+
+# Carpetas nativas generadas / llaves
+agro-mobile/ios/
+agro-mobile/android/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.pem

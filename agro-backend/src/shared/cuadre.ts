@@ -1,0 +1,313 @@
+import { Decimal } from 'decimal.js';
+
+export type UnitType = 'ml' | 'g' | 'u';
+
+export type CuadreInput =
+  | {
+      mode: 'packages';
+      variantSize: string | number;
+      unitPrice: string | number;
+      packagesUsed: string | number;
+    }
+  | {
+      mode: 'dosage';
+      variantSize: string | number;
+      unitPrice: string | number;
+      totalQuantity: string | number;
+    };
+
+export interface CuadreResult {
+  variantSize: string;
+  unitPrice: string;
+  packagesUsed: string;
+  totalQuantity: string;
+  totalCost: string;
+  costPerUnit: string;
+  costPerUnitDisplay: string;
+  costPerThousandDisplay: string;
+}
+
+export type TankCuadreInput =
+  | {
+      inputMode: 'per_tank';
+      tanksCount: string | number;
+      variantSize: string | number;
+      unitPrice: string | number;
+      dosePerTank: string | number;
+    }
+  | {
+      inputMode: 'total';
+      tanksCount: string | number;
+      variantSize: string | number;
+      unitPrice: string | number;
+      totalQuantity: string | number;
+    }
+  | {
+      inputMode: 'packages';
+      tanksCount: string | number;
+      variantSize: string | number;
+      unitPrice: string | number;
+      packagesUsed: string | number;
+    };
+
+export interface TankCuadreResult extends CuadreResult {
+  tanksCount: string;
+  dosePerTank: string;
+  costPerTank: string;
+}
+
+export class CuadreValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'CuadreValidationError';
+  }
+}
+
+function toPositiveDecimal(value: string | number, fieldName: string): Decimal {
+  const dec = new Decimal(value);
+  if (!dec.isFinite() || dec.lte(0)) {
+    throw new CuadreValidationError(`${fieldName} debe ser mayor a 0`);
+  }
+  return dec;
+}
+
+function toNonNegativeDecimal(value: string | number, fieldName: string): Decimal {
+  const dec = new Decimal(value);
+  if (!dec.isFinite() || dec.lt(0)) {
+    throw new CuadreValidationError(`${fieldName} no puede ser negativo`);
+  }
+  return dec;
+}
+
+export function calculateProductCuadre(input: CuadreInput): CuadreResult {
+  const variantSize = toPositiveDecimal(input.variantSize, 'variantSize');
+  const unitPrice = toNonNegativeDecimal(input.unitPrice, 'unitPrice');
+
+  let packagesUsed: Decimal;
+  let totalQuantity: Decimal;
+
+  if (input.mode === 'packages') {
+    packagesUsed = toPositiveDecimal(input.packagesUsed, 'packagesUsed');
+    totalQuantity = packagesUsed.mul(variantSize);
+  } else {
+    totalQuantity = toPositiveDecimal(input.totalQuantity, 'totalQuantity');
+    packagesUsed = totalQuantity.div(variantSize);
+  }
+
+  const totalCost = packagesUsed.mul(unitPrice);
+  const costPerUnit = totalCost.div(totalQuantity);
+  const costPerThousand = costPerUnit.mul(1000);
+
+  return {
+    variantSize: variantSize.toFixed(4),
+    unitPrice: unitPrice.toFixed(2),
+    packagesUsed: packagesUsed.toFixed(6),
+    totalQuantity: totalQuantity.toFixed(4),
+    totalCost: totalCost.toFixed(2),
+    costPerUnit: costPerUnit.toFixed(6),
+    costPerUnitDisplay: costPerUnit.toFixed(4),
+    costPerThousandDisplay: costPerThousand.toFixed(2),
+  };
+}
+
+/**
+ * Calculadora bidireccional para fumigación/aplicación por tanques:
+ * - Si ingresas dosis por tanque, calcula el total usado.
+ * - Si ingresas total usado, calcula la dosis por tanque.
+ * - Si ingresas envases usados, calcula total y dosis por tanque.
+ */
+export function calculateTankProductCuadre(input: TankCuadreInput): TankCuadreResult {
+  const tanksCount = toPositiveDecimal(input.tanksCount, 'tanksCount');
+  const variantSize = toPositiveDecimal(input.variantSize, 'variantSize');
+  const unitPrice = toNonNegativeDecimal(input.unitPrice, 'unitPrice');
+
+  let dosePerTank: Decimal;
+  let totalQuantity: Decimal;
+  let packagesUsed: Decimal;
+
+  if (input.inputMode === 'per_tank') {
+    dosePerTank = toPositiveDecimal(input.dosePerTank, 'dosePerTank');
+    totalQuantity = dosePerTank.mul(tanksCount);
+    packagesUsed = totalQuantity.div(variantSize);
+  } else if (input.inputMode === 'total') {
+    totalQuantity = toPositiveDecimal(input.totalQuantity, 'totalQuantity');
+    dosePerTank = totalQuantity.div(tanksCount);
+    packagesUsed = totalQuantity.div(variantSize);
+  } else {
+    packagesUsed = toPositiveDecimal(input.packagesUsed, 'packagesUsed');
+    totalQuantity = packagesUsed.mul(variantSize);
+    dosePerTank = totalQuantity.div(tanksCount);
+  }
+
+  const totalCost = packagesUsed.mul(unitPrice);
+  const costPerTank = totalCost.div(tanksCount);
+  const costPerUnit = totalCost.div(totalQuantity);
+  const costPerThousand = costPerUnit.mul(1000);
+
+  return {
+    tanksCount: tanksCount.toFixed(2),
+    dosePerTank: dosePerTank.toFixed(4),
+    variantSize: variantSize.toFixed(4),
+    unitPrice: unitPrice.toFixed(2),
+    packagesUsed: packagesUsed.toFixed(6),
+    totalQuantity: totalQuantity.toFixed(4),
+    totalCost: totalCost.toFixed(2),
+    costPerTank: costPerTank.toFixed(2),
+    costPerUnit: costPerUnit.toFixed(6),
+    costPerUnitDisplay: costPerUnit.toFixed(4),
+    costPerThousandDisplay: costPerThousand.toFixed(2),
+  };
+}
+
+export interface InvestmentSummaryItemInput {
+  entryType: string;
+  productId: string | null;
+  productNameSnapshot: string | null;
+  unitType: string | null;
+  category?: string | null;
+  totalQuantity: { toString(): string } | string | number | null;
+  totalCost: { toString(): string } | string | number;
+}
+
+export interface ProductSummaryBreakdown {
+  productKey: string;
+  productId: string | null;
+  productName: string;
+  unitType: UnitType;
+  applicationsCount: number;
+  totalQuantity: string;
+  totalQuantityInMajorUnit: string;
+  totalCost: string;
+  avgCostPerUnit: string;
+  avgCostPerUnitDisplay: string;
+  avgCostPerThousandDisplay: string;
+}
+
+export interface CategorySummaryBreakdown {
+  category: string;
+  totalCost: string;
+  percentage: string;
+  count: number;
+}
+
+export interface CropSummaryResult {
+  totalInvested: string;
+  productsTotal: string;
+  otherExpensesTotal: string;
+  investmentCount: number;
+  tanksTotal: string;
+  avgCostPerTank: string | null;
+  byProduct: ProductSummaryBreakdown[];
+  byCategory: CategorySummaryBreakdown[];
+}
+
+export function aggregateCropSummary(
+  items: InvestmentSummaryItemInput[],
+  options?: { tanksTotal?: number | string }
+): CropSummaryResult {
+  let productsTotal = new Decimal(0);
+  let otherExpensesTotal = new Decimal(0);
+
+  const grouped = new Map<
+    string,
+    {
+      productId: string | null;
+      productName: string;
+      unitType: UnitType;
+      applicationsCount: number;
+      totalQuantity: Decimal;
+      totalCost: Decimal;
+    }
+  >();
+
+  const categoryMap = new Map<string, { totalCost: Decimal; count: number }>();
+
+  for (const item of items) {
+    const cost = new Decimal(item.totalCost.toString());
+    if (item.entryType === 'other_expense') {
+      otherExpensesTotal = otherExpensesTotal.plus(cost);
+      const cat = categoryMap.get('otros_gastos') ?? { totalCost: new Decimal(0), count: 0 };
+      cat.totalCost = cat.totalCost.plus(cost);
+      cat.count += 1;
+      categoryMap.set('otros_gastos', cat);
+      continue;
+    }
+
+    productsTotal = productsTotal.plus(cost);
+    const catKey = item.category?.trim() || 'insumos';
+    const cat = categoryMap.get(catKey) ?? { totalCost: new Decimal(0), count: 0 };
+    cat.totalCost = cat.totalCost.plus(cost);
+    cat.count += 1;
+    categoryMap.set(catKey, cat);
+
+    const unitType: UnitType = item.unitType === 'g' ? 'g' : item.unitType === 'u' ? 'u' : 'ml';
+    const productName = item.productNameSnapshot?.trim() || 'Producto sin nombre';
+    const key = `${item.productId ?? productName.toLowerCase()}::${unitType}`;
+    const qty = item.totalQuantity ? new Decimal(item.totalQuantity.toString()) : new Decimal(0);
+
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.applicationsCount += 1;
+      existing.totalQuantity = existing.totalQuantity.plus(qty);
+      existing.totalCost = existing.totalCost.plus(cost);
+    } else {
+      grouped.set(key, {
+        productId: item.productId,
+        productName,
+        unitType,
+        applicationsCount: 1,
+        totalQuantity: qty,
+        totalCost: cost,
+      });
+    }
+  }
+
+  const byProduct: ProductSummaryBreakdown[] = Array.from(grouped.entries()).map(([key, entry]) => {
+    const avgCostPerUnit = entry.totalQuantity.gt(0)
+      ? entry.totalCost.div(entry.totalQuantity)
+      : new Decimal(0);
+    const avgCostPerThousand =
+      entry.unitType === 'u' ? avgCostPerUnit : avgCostPerUnit.mul(1000);
+
+    return {
+      productKey: key,
+      productId: entry.productId,
+      productName: entry.productName,
+      unitType: entry.unitType,
+      applicationsCount: entry.applicationsCount,
+      totalQuantity: entry.totalQuantity.toFixed(4),
+      totalQuantityInMajorUnit:
+        entry.unitType === 'u'
+          ? entry.totalQuantity.toFixed(0)
+          : entry.totalQuantity.div(1000).toFixed(3),
+      totalCost: entry.totalCost.toFixed(2),
+      avgCostPerUnit: avgCostPerUnit.toFixed(6),
+      avgCostPerUnitDisplay: avgCostPerUnit.toFixed(4),
+      avgCostPerThousandDisplay: avgCostPerThousand.toFixed(2),
+    };
+  });
+
+  const totalInvested = productsTotal.plus(otherExpensesTotal);
+  const byCategory: CategorySummaryBreakdown[] = Array.from(categoryMap.entries())
+    .map(([category, val]) => ({
+      category,
+      totalCost: val.totalCost.toFixed(2),
+      percentage: totalInvested.gt(0) ? val.totalCost.div(totalInvested).mul(100).toFixed(1) : '0.0',
+      count: val.count,
+    }))
+    .sort((a, b) => Number(b.totalCost) - Number(a.totalCost));
+
+  const tanksTotal = new Decimal(options?.tanksTotal ?? 0);
+  const avgCostPerTank = tanksTotal.gt(0) ? productsTotal.div(tanksTotal).toFixed(2) : null;
+
+  return {
+    totalInvested: totalInvested.toFixed(2),
+    productsTotal: productsTotal.toFixed(2),
+    otherExpensesTotal: otherExpensesTotal.toFixed(2),
+    investmentCount: items.length,
+    tanksTotal: tanksTotal.toFixed(2),
+    avgCostPerTank,
+    byProduct: byProduct.sort((a, b) => Number(b.totalCost) - Number(a.totalCost)),
+    byCategory,
+  };
+}

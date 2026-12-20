@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "cd agro-mobile && npm install",
+  "buildCommand": "cd agro-mobile && npx expo export --platform web",
+  "outputDirectory": "agro-mobile/dist",
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
+    }
+  ]
+}
