@@ -172,7 +172,10 @@ self.addEventListener('fetch', (event) => {
   }
 
   // Cachear tiles del mapa visitados para modo offline
-  if (url.hostname.includes('basemaps.cartocdn.com')) {
+  if (
+    url.hostname.includes('tile.openstreetmap.org') ||
+    url.hostname.includes('basemaps.cartocdn.com')
+  ) {
     event.respondWith(cacheFirst(request, TILE_CACHE));
     return;
   }

@@ -17,12 +17,15 @@ import { AnimatedPressable, FadeSlideIn, ScreenFadeView } from '../../src/compon
 import {
   createCrop,
   createTankApplication,
+  listCatalogProducts,
   listCropsWithTotals,
   type CropWithTotals,
+  type ProductWithVariants,
 } from '../../src/db/repositories';
 import { fetchPublicRecipe, type SharedRecipe } from '../../src/lib/api';
 import {
   calculateTankProductCuadre,
+  findBetterPresentationOption,
   formatMoney,
   formatPackageBreakdown,
   normalizeDecimalInput,
@@ -37,6 +40,12 @@ interface InteractiveItemState {
   id: string;
   checked: boolean;
   dosePerTank: number;
+  variantOverride?: {
+    productVariantId: string;
+    variantLabel: string;
+    variantSize: number;
+    unitPrice: number;
+  };
 }
 
 function formatSmartQty(val: string | number, unitType: UnitType): string {
@@ -55,7 +64,8 @@ export default function PublicRecipeScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const router = useRouter();
   const { horizontalPadding, topSafe, bottomSafe } = useResponsive();
-  const { session, user, profile, setPendingRecipeCode, refreshPendingCount } = useAuthStore();
+  const { session, offlineAuthorized, user, profile, setPendingRecipeCode, refreshPendingCount } =
+    useAuthStore();
 
   const [recipe, setRecipe] = useState<SharedRecipe | null>(null);
   const [loading, setLoading] = useState(true);
@@ -69,6 +79,28 @@ export default function PublicRecipeScreen() {
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [crops, setCrops] = useState<CropWithTotals[]>([]);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
+
+  const catalogById = useMemo(() => {
+    const map = new Map<string, ProductWithVariants>();
+    const mapByName = new Map<string, ProductWithVariants>();
+    try {
+      for (const p of listCatalogProducts({})) {
+        map.set(p.id, p);
+        mapByName.set(p.name.trim().toLowerCase(), p);
+      }
+    } catch {
+      // ignore if DB not initialized
+    }
+    return { byId: map, byName: mapByName };
+  }, []);
+
+  const handleGoBack = () => {
+    if (router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.replace(session || offlineAuthorized ? '/(tabs)/crops' : '/(auth)/login');
+  };
 
   const initFromRecipe = useCallback((r: SharedRecipe) => {
     setTanksText(String(r.tanksCount));
@@ -127,6 +159,7 @@ export default function PublicRecipeScreen() {
       if (!s) continue;
       if (!s.checked) return true;
       if (Math.abs(s.dosePerTank - item.dosePerTank) > 0.001) return true;
+      if (s.variantOverride) return true;
     }
     return false;
   }, [recipe, safeTanks, stateMap]);
@@ -139,32 +172,60 @@ export default function PublicRecipeScreen() {
         checked: true,
         dosePerTank: item.dosePerTank,
       };
+      const effVariantId = st.variantOverride?.productVariantId ?? item.productVariantId;
+      const effVariantLabel = st.variantOverride?.variantLabel ?? item.variantLabel;
+      const effVariantSize = st.variantOverride?.variantSize ?? item.variantSize;
+      const effUnitPrice = st.variantOverride?.unitPrice ?? item.unitPrice;
+      const catalogProd =
+        (item.productId ? catalogById.byId.get(item.productId) : undefined) ??
+        catalogById.byName.get(item.productName.trim().toLowerCase());
+
       try {
         const calc = calculateTankProductCuadre({
           inputMode: 'per_tank',
           tanksCount: safeTanks,
-          variantSize: item.variantSize,
-          unitPrice: item.unitPrice,
+          variantSize: effVariantSize,
+          unitPrice: effUnitPrice,
           dosePerTank: st.dosePerTank,
         });
+        const suggestion = catalogProd
+          ? findBetterPresentationOption({
+              currentVariantId: effVariantId,
+              currentVariantSize: effVariantSize,
+              currentUnitPrice: effUnitPrice,
+              totalQuantity: Number(calc.totalQuantity),
+              unitType: item.unitType,
+              variants: catalogProd.variants,
+            })
+          : null;
         return {
           item,
           state: st,
+          effVariantId,
+          effVariantLabel,
+          effVariantSize,
+          effUnitPrice,
           totalQuantity: calc.totalQuantity,
           packagesUsed: Number(calc.packagesUsed),
           subtotal: Number(calc.totalCost),
+          suggestion,
         };
       } catch {
         return {
           item,
           state: st,
+          effVariantId,
+          effVariantLabel,
+          effVariantSize,
+          effUnitPrice,
           totalQuantity: '0',
           packagesUsed: 0,
           subtotal: 0,
+          suggestion: null,
         };
       }
     });
-  }, [recipe, stateMap, safeTanks]);
+  }, [recipe, stateMap, safeTanks, catalogById]);
 
   const totals = useMemo(() => {
     let grand = new Decimal(0);
@@ -214,11 +275,38 @@ export default function PublicRecipeScreen() {
     if (!recipe) return;
     try {
       const outcome = await shareRecipeLink(recipe);
+      if (outcome === 'cancelled') return;
       setShareFeedback(outcome === 'copied' ? 'Enlace copiado.' : 'Lista compartida.');
       setTimeout(() => setShareFeedback(null), 2600);
     } catch {
       setShareFeedback('No se pudo compartir.');
     }
+  };
+
+  const applyVariantSuggestion = (
+    itemId: string,
+    suggestion: {
+      altVariantId: string;
+      altVariantLabel: string;
+      altVariantSize: number;
+      altUnitPrice: number;
+    }
+  ) => {
+    setItemsState((prev) =>
+      prev.map((s) =>
+        s.id === itemId
+          ? {
+              ...s,
+              variantOverride: {
+                productVariantId: suggestion.altVariantId,
+                variantLabel: suggestion.altVariantLabel,
+                variantSize: suggestion.altVariantSize,
+                unitPrice: suggestion.altUnitPrice,
+              },
+            }
+          : s
+      )
+    );
   };
 
   const isApprovedUser = Boolean(session && user && (!profile || profile.approvalStatus === 'approved'));
@@ -246,11 +334,11 @@ export default function PublicRecipeScreen() {
       notes: recipe.notes ? `${recipe.notes}\n(Receta de ${recipe.authorName})` : `Receta de ${recipe.authorName}`,
       items: selectedItems.map((r) => ({
         productId: r.item.productId,
-        productVariantId: r.item.productVariantId,
+        productVariantId: r.effVariantId,
         productNameSnapshot: r.item.productName,
         unitType: r.item.unitType,
-        variantSize: String(r.item.variantSize),
-        unitPrice: String(r.item.unitPrice),
+        variantSize: String(r.effVariantSize),
+        unitPrice: String(r.effUnitPrice),
         inputMode: 'per_tank',
         value: String(r.state.dosePerTank),
       })),
@@ -321,13 +409,19 @@ export default function PublicRecipeScreen() {
       >
         <ResponsiveFrame style={styles.headerRow}>
           <View style={styles.headerLeft}>
-            {session ? (
-              <Pressable onPress={() => router.back()} style={styles.iconBtn} hitSlop={8}>
-                <Ionicons name="arrow-back" size={18} color={colors.text} />
+            <Pressable
+              onPress={handleGoBack}
+              style={styles.iconBtn}
+              hitSlop={8}
+              accessibilityLabel="Volver"
+            >
+              <Ionicons name="arrow-back" size={18} color={colors.text} />
+            </Pressable>
+            {!(session || offlineAuthorized) ? (
+              <Pressable onPress={handleGoBack} style={{ marginLeft: spacing.sm }}>
+                <BrandMark size="sm" />
               </Pressable>
-            ) : (
-              <BrandMark size="sm" />
-            )}
+            ) : null}
           </View>
           <View style={styles.headerRight}>
             <View style={styles.freeBadge}>
@@ -426,86 +520,119 @@ export default function PublicRecipeScreen() {
           </View>
 
           <View style={styles.itemsList}>
-            {rows.map(({ item, state, totalQuantity, packagesUsed, subtotal }) => {
-              const checked = state.checked;
-              const breakdown = formatPackageBreakdown({
-                packagesUsed,
-                variantLabel: item.variantLabel,
-                variantSize: item.variantSize,
-                unitType: item.unitType,
-                dosePerTank: state.dosePerTank,
-                tanksCount: safeTanks,
+            {rows.map(
+              ({
+                item,
+                state,
+                effVariantLabel,
+                effVariantSize,
                 totalQuantity,
-                isPerTank: true,
-              });
+                packagesUsed,
+                subtotal,
+                suggestion,
+              }) => {
+                const checked = state.checked;
+                const breakdown = formatPackageBreakdown({
+                  packagesUsed,
+                  variantLabel: effVariantLabel,
+                  variantSize: effVariantSize,
+                  unitType: item.unitType,
+                  dosePerTank: state.dosePerTank,
+                  tanksCount: safeTanks,
+                  totalQuantity,
+                  isPerTank: true,
+                });
 
-              return (
-                <View
-                  key={item.id}
-                  style={[styles.itemCard, shadows.card, !checked && styles.itemCardMuted]}
-                >
-                  <View style={styles.itemTop}>
-                    <AnimatedPressable
-                      onPress={() => toggleItem(item.id)}
-                      style={[styles.checkbox, checked && styles.checkboxChecked]}
-                      hitSlop={8}
-                    >
-                      {checked ? (
-                        <Ionicons name="checkmark" size={15} color={colors.surface} />
-                      ) : null}
-                    </AnimatedPressable>
-
-                    <View style={styles.itemInfo}>
-                      <Text
-                        style={[styles.itemName, !checked && styles.itemNameStrike]}
-                        numberOfLines={2}
+                return (
+                  <View
+                    key={item.id}
+                    style={[styles.itemCard, shadows.card, !checked && styles.itemCardMuted]}
+                  >
+                    <View style={styles.itemTop}>
+                      <AnimatedPressable
+                        onPress={() => toggleItem(item.id)}
+                        style={[styles.checkbox, checked && styles.checkboxChecked]}
+                        hitSlop={8}
                       >
-                        {item.productName}
+                        {checked ? (
+                          <Ionicons name="checkmark" size={15} color={colors.surface} />
+                        ) : null}
+                      </AnimatedPressable>
+
+                      <View style={styles.itemInfo}>
+                        <Text
+                          style={[styles.itemName, !checked && styles.itemNameStrike]}
+                          numberOfLines={2}
+                        >
+                          {item.productName}
+                        </Text>
+                        <Text style={styles.itemVariant}>Presentación: {effVariantLabel}</Text>
+                      </View>
+
+                      <Text style={[styles.itemCost, tabularNums, !checked && styles.itemNameStrike]}>
+                        {formatMoney(subtotal)}
                       </Text>
-                      <Text style={styles.itemVariant}>Presentación: {item.variantLabel}</Text>
                     </View>
 
-                    <Text style={[styles.itemCost, tabularNums, !checked && styles.itemNameStrike]}>
-                      {formatMoney(subtotal)}
-                    </Text>
-                  </View>
-
-                  {checked ? (
-                    <View style={styles.itemCalcBlock}>
-                      <View style={styles.needPill}>
-                        <Ionicons name="cube-outline" size={13} color={colors.primary} />
-                        <Text style={styles.needPillText}>
-                          Necesitas: {breakdown.packagesHeadline}
-                        </Text>
-                      </View>
-                      <View style={styles.itemBottom}>
-                        <View style={styles.doseControl}>
-                          <Pressable
-                            style={styles.miniStep}
-                            onPress={() => stepDose(item.id, item.unitType, -1)}
-                          >
-                            <Ionicons name="remove" size={14} color={colors.text} />
-                          </Pressable>
-                          <Text style={[styles.doseText, tabularNums]}>
-                            {state.dosePerTank} {item.unitType}/tqe
+                    {checked ? (
+                      <View style={styles.itemCalcBlock}>
+                        <View style={styles.needPill}>
+                          <Ionicons name="cube-outline" size={13} color={colors.primary} />
+                          <Text style={styles.needPillText}>
+                            Necesitas: {breakdown.packagesHeadline}
                           </Text>
-                          <Pressable
-                            style={styles.miniStep}
-                            onPress={() => stepDose(item.id, item.unitType, 1)}
-                          >
-                            <Ionicons name="add" size={14} color={colors.text} />
-                          </Pressable>
+                        </View>
+                        <View style={styles.itemBottom}>
+                          <View style={styles.doseControl}>
+                            <Pressable
+                              style={styles.miniStep}
+                              onPress={() => stepDose(item.id, item.unitType, -1)}
+                            >
+                              <Ionicons name="remove" size={14} color={colors.text} />
+                            </Pressable>
+                            <Text style={[styles.doseText, tabularNums]}>
+                              {state.dosePerTank} {item.unitType}/tqe
+                            </Text>
+                            <Pressable
+                              style={styles.miniStep}
+                              onPress={() => stepDose(item.id, item.unitType, 1)}
+                            >
+                              <Ionicons name="add" size={14} color={colors.text} />
+                            </Pressable>
+                          </View>
+
+                          <Text style={[styles.totalQtyText, tabularNums]}>
+                            {breakdown.equationLine}
+                          </Text>
                         </View>
 
-                        <Text style={[styles.totalQtyText, tabularNums]}>
-                          {breakdown.equationLine}
-                        </Text>
+                        {suggestion ? (
+                          <View style={styles.bulkTipBox}>
+                            <Text style={styles.bulkTipText}>
+                              O{' '}
+                              <Text style={styles.bulkTipStrong}>
+                                {suggestion.altPackagesHeadline}
+                              </Text>{' '}
+                              (requiere medir
+                              {suggestion.savings > 0.05
+                                ? ` · ahorras ${formatMoney(suggestion.savings)}`
+                                : ''}
+                              )
+                            </Text>
+                            <Pressable
+                              style={styles.bulkTipBtn}
+                              onPress={() => applyVariantSuggestion(item.id, suggestion)}
+                            >
+                              <Text style={styles.bulkTipBtnText}>Cambiar</Text>
+                            </Pressable>
+                          </View>
+                        ) : null}
                       </View>
-                    </View>
-                  ) : null}
-                </View>
-              );
-            })}
+                    ) : null}
+                  </View>
+                );
+              }
+            )}
           </View>
 
           {/* Summary Card */}
@@ -823,6 +950,37 @@ const styles = StyleSheet.create({
   },
   doseText: { fontSize: 12, color: colors.text },
   totalQtyText: { fontSize: 11, color: colors.textSecondary, flexShrink: 1 },
+  bulkTipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: '#FAF5E8',
+    borderWidth: 1,
+    borderColor: '#E8DCB8',
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+  },
+  bulkTipText: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.sans,
+    fontSize: 11,
+    lineHeight: 15,
+    color: colors.textSecondary,
+  },
+  bulkTipStrong: { fontFamily: fonts.sansBold, color: colors.text },
+  bulkTipBtn: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    flexShrink: 0,
+  },
+  bulkTipBtnText: { fontFamily: fonts.sansBold, fontSize: 11, color: colors.primary },
   summaryCard: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,

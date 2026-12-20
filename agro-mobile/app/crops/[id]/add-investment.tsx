@@ -382,6 +382,7 @@ export default function AddInvestmentScreen() {
         items: itemsPayload,
       });
       const outcome = await shareRecipeLink(res.recipe);
+      if (outcome === 'cancelled') return;
       setCheckoutError(
         outcome === 'copied'
           ? `Enlace copiado: ${res.recipe.code}`

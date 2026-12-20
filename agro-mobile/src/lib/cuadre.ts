@@ -432,6 +432,125 @@ export function formatPackageBreakdown(params: {
   };
 }
 
+export interface VariantCandidate {
+  id: string;
+  label: string;
+  sizeValue: string | number;
+  unitType?: string | null;
+  pvpPrice?: string | number | null;
+  netPrice?: string | number | null;
+  referencePrice?: string | number | null;
+}
+
+export interface BetterPresentationSuggestion {
+  altVariantId: string;
+  altVariantLabel: string;
+  altVariantSize: number;
+  altUnitPrice: number;
+  altPackagesHeadline: string;
+  altBuyPackages: number;
+  savings: number;
+}
+
+export function findBetterPresentationOption(params: {
+  currentVariantId?: string | null;
+  currentVariantSize: number;
+  currentUnitPrice: number;
+  totalQuantity: number;
+  unitType: UnitType;
+  priceTier?: 'pvp' | 'net';
+  variants: VariantCandidate[];
+}): BetterPresentationSuggestion | null {
+  const {
+    currentVariantId,
+    currentVariantSize,
+    currentUnitPrice,
+    totalQuantity,
+    unitType,
+    priceTier = 'pvp',
+    variants,
+  } = params;
+
+  if (
+    !Number.isFinite(currentVariantSize) ||
+    currentVariantSize <= 0 ||
+    !Number.isFinite(totalQuantity) ||
+    totalQuantity <= 0 ||
+    variants.length < 2
+  ) {
+    return null;
+  }
+
+  const currentExact = totalQuantity / currentVariantSize;
+  const currentRounded = Math.round(currentExact);
+  const currentAlmostWhole = Math.abs(currentExact - currentRounded) < 0.015 && currentRounded >= 1;
+  const currentBuy = currentAlmostWhole ? currentRounded : Math.max(1, Math.ceil(currentExact));
+
+  // Solo sugerir alternativa si actualmente toca comprar 2 o más envases
+  if (currentBuy < 2) return null;
+
+  const currentTotalCost = currentBuy * Math.max(0, currentUnitPrice);
+
+  let best: (BetterPresentationSuggestion & { score: number }) | null = null;
+
+  for (const v of variants) {
+    if (currentVariantId && v.id === currentVariantId) continue;
+    if (v.unitType && v.unitType !== unitType) continue;
+
+    const size = Number(v.sizeValue);
+    if (!Number.isFinite(size) || size <= currentVariantSize * 1.05) continue;
+
+    const rawPrice =
+      priceTier === 'net'
+        ? v.netPrice ?? v.pvpPrice ?? v.referencePrice
+        : v.pvpPrice ?? v.netPrice ?? v.referencePrice;
+    const price = Number(rawPrice ?? NaN);
+    if (!Number.isFinite(price) || price < 0) continue;
+
+    const exact = totalQuantity / size;
+    const rounded = Math.round(exact);
+    const almostWhole = Math.abs(exact - rounded) < 0.015 && rounded >= 1;
+    const buy = almostWhole ? rounded : Math.max(1, Math.ceil(exact));
+
+    if (buy >= currentBuy) continue;
+
+    // Evitar sugerir galones enormes cuando un envase intermedio ya cubre la mezcla
+    const wasteRatio = (buy * size) / totalQuantity;
+    const altCost = buy * price;
+    const savings = currentTotalCost - altCost;
+
+    const breakdown = formatPackageBreakdown({
+      packagesUsed: exact,
+      variantLabel: v.label,
+      variantSize: size,
+      unitType,
+      totalQuantity,
+      isPerTank: false,
+    });
+
+    // Prioriza menos envases y menor desperdicio (envase más ajustado que cubra la cantidad)
+    const score = buy * 100 + wasteRatio * 10 - (savings > 0 ? Math.min(savings / 10, 8) : 0);
+
+    if (!best || score < best.score) {
+      best = {
+        altVariantId: v.id,
+        altVariantLabel: v.label,
+        altVariantSize: size,
+        altUnitPrice: price,
+        altPackagesHeadline: breakdown.packagesHeadline,
+        altBuyPackages: buy,
+        savings: savings > 0.05 ? Number(savings.toFixed(2)) : 0,
+        score,
+      };
+    }
+  }
+
+  if (!best) return null;
+  const { score: _ignored, ...suggestion } = best;
+  void _ignored;
+  return suggestion;
+}
+
 export const CATEGORY_LABELS: Record<string, string> = {
   herbicida: 'Herbicida',
   insecticida: 'Insecticida',

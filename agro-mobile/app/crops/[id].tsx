@@ -222,6 +222,7 @@ export default function CropDetailScreen() {
         }),
       });
       const outcome = await shareRecipeLink(res.recipe);
+      if (outcome === 'cancelled') return;
       setBannerText(
         outcome === 'copied'
           ? `Enlace copiado para compartir (${res.recipe.code}).`

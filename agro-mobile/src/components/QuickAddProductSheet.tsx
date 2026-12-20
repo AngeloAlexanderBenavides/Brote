@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ProductVariantRow, ProductWithVariants } from '../db/repositories';
 import {
   calculateTankProductCuadre,
+  findBetterPresentationOption,
   formatMoney,
   getMajorUnitLabel,
   normalizeDecimalInput,
@@ -220,6 +221,19 @@ export function QuickAddProductSheet({
       return null;
     }
   }, [selectedVariant, tanksCount, unitPrice, value, inputMode]);
+
+  const bulkSuggestion = useMemo(() => {
+    if (!product || !selectedVariant || !preview) return null;
+    return findBetterPresentationOption({
+      currentVariantId: selectedVariant.id,
+      currentVariantSize: Number(selectedVariant.sizeValue),
+      currentUnitPrice: Number(normalizeDecimalInput(unitPrice) || '0'),
+      totalQuantity: Number(preview.totalQuantity),
+      unitType,
+      priceTier,
+      variants: product.variants,
+    });
+  }, [product, selectedVariant, preview, unitPrice, unitType, priceTier]);
 
   const handleConfirm = () => {
     if (!product || !selectedVariant) return;
@@ -504,6 +518,35 @@ export function QuickAddProductSheet({
                   </Text>
                 ) : null}
 
+                {bulkSuggestion ? (
+                  <View style={styles.bulkTipBox}>
+                    <View style={styles.bulkTipInfo}>
+                      <Text style={styles.bulkTipText}>
+                        O{' '}
+                        <Text style={styles.bulkTipStrong}>
+                          {bulkSuggestion.altPackagesHeadline}
+                        </Text>{' '}
+                        (requiere medir
+                        {bulkSuggestion.savings > 0.05
+                          ? ` · ahorras ${formatMoney(bulkSuggestion.savings)}`
+                          : ''}
+                        )
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={styles.bulkTipBtn}
+                      onPress={() => {
+                        const nextVar = product.variants.find(
+                          (v) => v.id === bulkSuggestion.altVariantId
+                        );
+                        if (nextVar) handleSelectVariant(nextVar);
+                      }}
+                    >
+                      <Text style={styles.bulkTipBtnText}>Cambiar</Text>
+                    </Pressable>
+                  </View>
+                ) : null}
+
                 <View style={styles.presetsRow}>
                   {presets.map((preset) => {
                     const active = normalizeDecimalInput(value) === preset;
@@ -779,6 +822,31 @@ const styles = StyleSheet.create({
     fontFamily: fonts.monoBold,
     color: colors.primary,
   },
+  bulkTipBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    backgroundColor: '#FAF5E8',
+    borderWidth: 1,
+    borderColor: '#E8DCB8',
+    borderRadius: radii.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
+  bulkTipInfo: { flex: 1, minWidth: 0 },
+  bulkTipText: { fontFamily: fonts.sans, fontSize: 12, lineHeight: 16, color: colors.textSecondary },
+  bulkTipStrong: { fontFamily: fonts.sansBold, color: colors.text },
+  bulkTipBtn: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radii.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    flexShrink: 0,
+  },
+  bulkTipBtnText: { fontFamily: fonts.sansBold, fontSize: 11, color: colors.primary },
   presetsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

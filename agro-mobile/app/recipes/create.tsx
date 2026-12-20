@@ -233,6 +233,7 @@ export default function CreateRecipeScreen() {
   const handleShareNow = async (recipe: SharedRecipe) => {
     try {
       const result = await shareRecipeLink(recipe);
+      if (result === 'cancelled') return;
       setShareFeedback(result === 'copied' ? '¡Enlace copiado!' : 'Lista compartida.');
       setTimeout(() => setShareFeedback(null), 2400);
     } catch {

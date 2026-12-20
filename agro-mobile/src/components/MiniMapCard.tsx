@@ -191,7 +191,7 @@ export function MiniMapCard({
             <Image
               key={t.key}
               source={{
-                uri: `https://a.basemaps.cartocdn.com/rastertiles/voyager/${ZOOM}/${t.x}/${t.y}@2x.png`,
+                uri: `https://tile.openstreetmap.org/${ZOOM}/${t.x}/${t.y}.png`,
               }}
               style={[styles.tile, { left: t.left, top: t.top }]}
               onError={() => setTileFailed(true)}

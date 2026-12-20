@@ -41,7 +41,30 @@ export function formatRecipeShareText(
   return options?.includeUrl === false ? body : `${body}\n${url}`;
 }
 
-export async function shareRecipeLink(recipe: SharedRecipe): Promise<'shared' | 'copied'> {
+function tryLegacyCopy(text: string): boolean {
+  try {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.left = '-9999px';
+    textarea.style.top = '0';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.focus();
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function shareRecipeLink(
+  recipe: SharedRecipe
+): Promise<'shared' | 'copied' | 'cancelled'> {
   const url = getRecipeShareUrl(recipe.code);
 
   if (Platform.OS === 'web') {
@@ -55,21 +78,39 @@ export async function shareRecipeLink(recipe: SharedRecipe): Promise<'shared' | 
           url,
         });
         return 'shared';
-      } catch {
-        // Fallback to clipboard copy if user cancels or share fails
+      } catch (err) {
+        const errName =
+          typeof err === 'object' && err !== null && 'name' in err
+            ? String((err as { name?: string }).name)
+            : '';
+        // Si el usuario cerró la hoja de compartir, no intentar tocar el portapapeles sin foco
+        if (errName === 'AbortError') {
+          return 'cancelled';
+        }
       }
     }
+
+    const fullText = formatRecipeShareText(recipe, { includeUrl: true });
     if (nav?.clipboard && typeof nav.clipboard.writeText === 'function') {
-      await nav.clipboard.writeText(formatRecipeShareText(recipe, { includeUrl: true }));
-      return 'copied';
+      try {
+        await nav.clipboard.writeText(fullText);
+        return 'copied';
+      } catch {
+        // Fallback silencioso si el documento perdió foco en Android Chrome
+      }
     }
-    return 'copied';
+    return tryLegacyCopy(fullText) ? 'copied' : 'cancelled';
   }
 
-  await Share.share({
-    title: recipe.title,
-    message: formatRecipeShareText(recipe, { includeUrl: true }),
-    url,
-  });
-  return 'shared';
+  try {
+    const res = await Share.share({
+      title: recipe.title,
+      message: formatRecipeShareText(recipe, { includeUrl: true }),
+      url,
+    });
+    if (res.action === Share.dismissedAction) return 'cancelled';
+    return 'shared';
+  } catch {
+    return 'cancelled';
+  }
 }
