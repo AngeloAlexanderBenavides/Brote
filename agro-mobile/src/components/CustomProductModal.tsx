@@ -48,7 +48,7 @@ export function CustomProductModal({
   onClose,
   onCreated,
 }: CustomProductModalProps) {
-  const { bottomSafe } = useResponsive();
+  const { modalBottomSafe } = useResponsive();
   const [name, setName] = useState(initialName);
   const [activeIngredient, setActiveIngredient] = useState('');
   const [category, setCategory] = useState<string>('otro');
@@ -120,7 +120,7 @@ export function CustomProductModal({
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={resetAndClose} />
-        <View style={[styles.sheet, { paddingBottom: bottomSafe + spacing.sm }]}>
+        <View style={[styles.sheet, { paddingBottom: modalBottomSafe + spacing.sm }]}>
           <View style={styles.grabHandle} />
           <ResponsiveFrame style={styles.sheetInner}>
             <View style={styles.header}>
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text,
   },
   unitRow: { flexDirection: 'row', gap: spacing.xs },

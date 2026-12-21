@@ -120,7 +120,7 @@ export default function CropsScreen() {
               accessibilityLabel="Crear receta compartible"
             >
               <Ionicons name="share-social-outline" size={14} color={colors.primary} />
-              <Text style={styles.sharePillText}>Receta</Text>
+              <Text style={styles.sharePillText} numberOfLines={1}>Receta</Text>
             </Pressable>
             <Pressable
               style={[
@@ -142,6 +142,7 @@ export default function CropsScreen() {
                   styles.syncPillText,
                   { color: syncTone === 'warn' ? colors.warning : colors.primary },
                 ]}
+                numberOfLines={1}
               >
                 {syncLabel}
               </Text>
@@ -365,11 +366,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
+    minWidth: 0,
   },
   headerActions: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    flexShrink: 1,
+    minWidth: 0,
   },
   sharePill: {
     minHeight: 34,
@@ -441,6 +445,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
     alignItems: 'center',
     minWidth: 74,
+    flexShrink: 0,
   },
   heroMiniVal: {
     fontSize: 20,
@@ -548,7 +553,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cardMain: { flex: 1, gap: 3 },
+  cardMain: { flex: 1, minWidth: 0, gap: 3 },
   cropName: {
     fontFamily: fonts.sansBold,
     fontSize: 15,
@@ -559,7 +564,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.textMuted,
   },
-  amountCol: { alignItems: 'flex-end', gap: 2 },
+  amountCol: { alignItems: 'flex-end', flexShrink: 0, gap: 2 },
   cropTotal: {
     fontSize: 15,
     color: colors.text,

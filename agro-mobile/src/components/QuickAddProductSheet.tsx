@@ -103,7 +103,7 @@ export function QuickAddProductSheet({
   onClose,
   onConfirm,
 }: QuickAddProductSheetProps) {
-  const { bottomSafe } = useResponsive();
+  const { modalBottomSafe } = useResponsive();
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [priceTier, setPriceTier] = useState<'pvp' | 'net'>(defaultPriceTier);
   const [unitPrice, setUnitPrice] = useState('');
@@ -278,7 +278,7 @@ export function QuickAddProductSheet({
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: bottomSafe + spacing.sm }]}>
+        <View style={[styles.sheet, { paddingBottom: modalBottomSafe + spacing.sm }]}>
           <View style={styles.grabHandle} />
           <ResponsiveFrame style={styles.inner}>
             {/* Header */}
@@ -752,7 +752,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   currencyPrefix: { fontFamily: fonts.monoBold, fontSize: 14, color: colors.textMuted },
-  priceInput: { flex: 1, minWidth: 0, width: '100%', fontSize: 15, color: colors.text, minHeight: 38 },
+  priceInput: { flex: 1, minWidth: 0, width: '100%', fontSize: 16, color: colors.text, minHeight: 38 },
   modePills: {
     flexDirection: 'row',
     backgroundColor: colors.surfaceMuted,

@@ -68,7 +68,7 @@ export function ProductVariantPicker({
   onOpenCustomCreate,
   onSelect,
 }: ProductVariantPickerProps) {
-  const { bottomSafe } = useResponsive();
+  const { modalBottomSafe } = useResponsive();
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('all');
   const [priceTier, setPriceTier] = useState<'pvp' | 'net'>('pvp');
@@ -108,7 +108,7 @@ export function ProductVariantPicker({
     <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
       <View style={styles.overlay}>
         <Pressable style={styles.backdrop} onPress={handleClose} />
-        <View style={[styles.sheet, { paddingBottom: bottomSafe }]}>
+        <View style={[styles.sheet, { paddingBottom: modalBottomSafe }]}>
           <View style={styles.grabHandle} />
           <ResponsiveFrame style={styles.sheetInner}>
             <View style={styles.header}>
@@ -420,7 +420,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
   },
-  searchInput: { fontFamily: fonts.sans, flex: 1, minHeight: 42, fontSize: 14, color: colors.text },
+  searchInput: {
+    fontFamily: fonts.sans,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 42,
+    fontSize: 16,
+    color: colors.text,
+  },
   newBtn: {
     minHeight: 46,
     backgroundColor: colors.accentSoft,

@@ -63,7 +63,7 @@ function formatSmartQty(val: string | number, unitType: UnitType): string {
 export default function PublicRecipeScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const router = useRouter();
-  const { horizontalPadding, topSafe, bottomSafe } = useResponsive();
+  const { horizontalPadding, topSafe, bottomSafe, modalBottomSafe } = useResponsive();
   const { session, offlineAuthorized, user, profile, setPendingReturnPath, refreshPendingCount } =
     useAuthStore();
 
@@ -712,7 +712,7 @@ export default function PublicRecipeScreen() {
       >
         <View style={styles.modalOverlay}>
           <Pressable style={styles.modalBackdrop} onPress={() => setSaveModalOpen(false)} />
-          <View style={[styles.modalSheet, { paddingBottom: bottomSafe + spacing.lg }]}>
+          <View style={[styles.modalSheet, { paddingBottom: modalBottomSafe + spacing.lg }]}>
             <View style={styles.grabHandle} />
             <ResponsiveFrame style={styles.modalInner}>
               <Text style={styles.modalTitle}>Guardar en tu campo</Text>

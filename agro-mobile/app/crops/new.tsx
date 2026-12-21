@@ -464,7 +464,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text,
   },
   collapseHeader: {

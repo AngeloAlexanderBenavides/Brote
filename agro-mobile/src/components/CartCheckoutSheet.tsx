@@ -67,7 +67,7 @@ export function CartCheckoutSheet({
   onShareRecipe,
   sharing = false,
 }: CartCheckoutSheetProps) {
-  const { bottomSafe } = useResponsive();
+  const { modalBottomSafe } = useResponsive();
   const [showDetails, setShowDetails] = useState(false);
 
   const safeTanks = useMemo(() => {
@@ -147,7 +147,7 @@ export function CartCheckoutSheet({
         style={styles.overlay}
       >
         <Pressable style={styles.backdrop} onPress={onClose} />
-        <View style={[styles.sheet, { paddingBottom: bottomSafe + spacing.sm }]}>
+        <View style={[styles.sheet, { paddingBottom: modalBottomSafe + spacing.sm }]}>
           <View style={styles.grabHandle} />
           <ResponsiveFrame style={styles.inner}>
             <View style={styles.header}>
@@ -526,7 +526,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.text,
   },
   notesInput: { minHeight: 68, paddingTop: spacing.sm, textAlignVertical: 'top' },

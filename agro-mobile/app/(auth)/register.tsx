@@ -255,7 +255,14 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
   },
-  input: { fontFamily: fonts.sans, flex: 1, minHeight: 48, fontSize: 15, color: colors.text },
+  input: {
+    fontFamily: fonts.sans,
+    flex: 1,
+    minWidth: 0,
+    minHeight: 48,
+    fontSize: 16,
+    color: colors.text,
+  },
   errorBox: {
     flexDirection: 'row',
     alignItems: 'center',

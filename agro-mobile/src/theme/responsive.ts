@@ -1,5 +1,12 @@
 import React from 'react';
-import { StyleSheet, View, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  Platform,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export interface ResponsiveMetrics {
@@ -9,8 +16,18 @@ export interface ResponsiveMetrics {
   isWide: boolean;
   horizontalPadding: number;
   bottomSafe: number;
+  modalBottomSafe: number;
   topSafe: number;
   contentMaxWidth: number;
+}
+
+function readWebCssInsetPx(varName: '--sat' | '--sab'): number {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') {
+    return 0;
+  }
+  const raw = window.getComputedStyle(document.documentElement).getPropertyValue(varName).trim();
+  const parsed = Number.parseFloat(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 }
 
 export function useResponsive(): ResponsiveMetrics {
@@ -18,6 +35,7 @@ export function useResponsive(): ResponsiveMetrics {
   const insets = useSafeAreaInsets();
   const isCompact = width < 375;
   const isWide = width >= 600;
+  const webBottomInset = readWebCssInsetPx('--sab');
 
   return {
     width,
@@ -26,6 +44,7 @@ export function useResponsive(): ResponsiveMetrics {
     isWide,
     horizontalPadding: isCompact ? 16 : 20,
     bottomSafe: Math.max(insets.bottom, 12),
+    modalBottomSafe: Math.max(insets.bottom, webBottomInset, 12),
     topSafe: insets.top,
     contentMaxWidth: 520,
   };
@@ -48,6 +67,7 @@ const styles = StyleSheet.create({
   frame: {
     width: '100%',
     maxWidth: 520,
+    minWidth: 0,
     alignSelf: 'center',
   },
 });

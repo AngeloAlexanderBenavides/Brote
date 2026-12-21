@@ -611,7 +611,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.text,
   },
   notesInput: { minHeight: 58, paddingTop: spacing.sm, textAlignVertical: 'top' },
@@ -713,7 +713,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     paddingHorizontal: spacing.md,
   },
-  searchInput: { fontFamily: fonts.sans, flex: 1, fontSize: 14, color: colors.text },
+  searchInput: { fontFamily: fonts.sans, flex: 1, minWidth: 0, fontSize: 16, color: colors.text },
   chipsRow: { gap: spacing.xs },
   catChip: {
     paddingHorizontal: spacing.md,

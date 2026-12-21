@@ -197,7 +197,7 @@ export default function ProfileScreen() {
                 <View style={styles.menuIcon}>
                   <Ionicons name="share-social-outline" size={18} color={colors.primary} />
                 </View>
-                <Text style={styles.menuLabel}>Crear lista compartible</Text>
+                <Text style={styles.menuLabel} numberOfLines={1}>Crear lista compartible</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
@@ -211,7 +211,7 @@ export default function ProfileScreen() {
                   <View style={[styles.menuIcon, { backgroundColor: colors.accentSoft }]}>
                     <Ionicons name="shield-checkmark-outline" size={18} color={colors.primary} />
                   </View>
-                  <Text style={styles.menuLabel}>Solicitudes de acceso</Text>
+                  <Text style={styles.menuLabel} numberOfLines={1}>Solicitudes de acceso</Text>
                 </View>
                 <View style={styles.menuRight}>
                   {pendingUsersCount > 0 ? (
@@ -232,7 +232,7 @@ export default function ProfileScreen() {
                 <View style={styles.menuIcon}>
                   <Ionicons name="book-outline" size={18} color={colors.primary} />
                 </View>
-                <Text style={styles.menuLabel}>Ver guía inicial de Brote</Text>
+                <Text style={styles.menuLabel} numberOfLines={1}>Ver guía inicial de Brote</Text>
               </View>
               <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
             </Pressable>
@@ -435,8 +435,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  pageTitle: { fontFamily: fonts.serif, fontSize: 34, lineHeight: 38, color: colors.text },
+  pageTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontFamily: fonts.serif,
+    fontSize: 34,
+    lineHeight: 38,
+    color: colors.text,
+  },
   profileCard: {
     backgroundColor: colors.card,
     borderRadius: radii.lg,
@@ -456,7 +464,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { fontFamily: fonts.sansBold, color: colors.surface, fontSize: 16 },
-  profileInfo: { flex: 1, gap: 2 },
+  profileInfo: { flex: 1, minWidth: 0, gap: 2 },
   usernameTitle: { fontFamily: fonts.sansBold, fontSize: 17, color: colors.text },
   meta: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
   adminBadge: {
@@ -475,6 +483,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
+    flexShrink: 0,
   },
   installCard: {
     backgroundColor: '#EBF2EC',
@@ -584,7 +593,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.surfaceMuted,
   },
-  menuLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  menuLeft: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   menuRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   pendingCountBadge: {
     minWidth: 22,
@@ -654,7 +663,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
   },
-  modalInput: { fontFamily: fonts.sans, flex: 1, minWidth: 0, fontSize: 15, color: colors.text },
+  modalInput: { fontFamily: fonts.sans, flex: 1, minWidth: 0, fontSize: 16, color: colors.text },
   modalError: { fontFamily: fonts.sansMedium, fontSize: 12, color: colors.danger },
   modalActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   modalCancelBtn: {

@@ -18,8 +18,48 @@ if (fs.existsSync(indexPath)) {
   html = html.replace(/<html\s+lang="[^"]*"\s*>/i, '<html lang="es" translate="no">');
 
   html = html.replace(
-    /html,\s*body\s*\{\s*height:\s*100%;\s*\}/i,
-    'html, body { height: 100%; background-color: #F3F1EB; }'
+    /<meta\s+name="viewport"\s+content="[^"]*"\s*\/?>/i,
+    '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />'
+  );
+
+  html = html.replace(
+    /<style id="expo-reset">[\s\S]*?<\/style>/i,
+    `<style id="expo-reset">
+      :root {
+        --sat: env(safe-area-inset-top, 0px);
+        --sab: env(safe-area-inset-bottom, 0px);
+        --sal: env(safe-area-inset-left, 0px);
+        --sar: env(safe-area-inset-right, 0px);
+      }
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+      html, body {
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        height: 100dvh;
+        margin: 0;
+        padding: 0;
+        background-color: #F3F1EB;
+        overflow: hidden;
+        overscroll-behavior: none;
+        -webkit-text-size-adjust: 100%;
+      }
+      #root {
+        display: flex;
+        flex: 1;
+        width: 100%;
+        max-width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background-color: #F3F1EB;
+        padding-top: env(safe-area-inset-top, 0px);
+        padding-right: env(safe-area-inset-right, 0px);
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        padding-left: env(safe-area-inset-left, 0px);
+      }
+    </style>`
   );
 
   // Remover link favicon viejo si existe para no duplicar íconos pequeños

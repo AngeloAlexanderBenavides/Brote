@@ -1030,8 +1030,9 @@ const styles = StyleSheet.create({
   searchInput: {
     fontFamily: fonts.sans,
     flex: 1,
+    minWidth: 0,
     minHeight: 42,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.text,
   },
   newPill: {
@@ -1217,7 +1218,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text,
   },
   notesInput: { minHeight: 74, paddingTop: spacing.sm, textAlignVertical: 'top' },

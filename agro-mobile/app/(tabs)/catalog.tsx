@@ -89,7 +89,7 @@ export default function CatalogScreen() {
   const catalogSyncMessage = useAuthStore((s) => s.catalogSyncMessage);
   const refreshCatalog = useAuthStore((s) => s.refreshCatalog);
   const refreshPendingCount = useAuthStore((s) => s.refreshPendingCount);
-  const { horizontalPadding, topSafe, bottomSafe } = useResponsive();
+  const { horizontalPadding, topSafe, bottomSafe, modalBottomSafe } = useResponsive();
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<string>('all');
@@ -402,7 +402,7 @@ export default function CatalogScreen() {
       >
         <View style={styles.overlay}>
           <Pressable style={styles.backdrop} onPress={closeProductSheet} />
-          <View style={[styles.sheet, { paddingBottom: bottomSafe + spacing.sm }]}>
+          <View style={[styles.sheet, { paddingBottom: modalBottomSafe + spacing.sm }]}>
             <View style={styles.grabHandle} />
             <ResponsiveFrame style={styles.sheetInner}>
               {selectedProduct ? (
@@ -688,8 +688,9 @@ const styles = StyleSheet.create({
   searchInput: {
     fontFamily: fonts.sans,
     flex: 1,
+    minWidth: 0,
     minHeight: 44,
-    fontSize: 14,
+    fontSize: 16,
     color: colors.text,
   },
   filterRow: { gap: spacing.xs, paddingTop: spacing.xs },
@@ -719,7 +720,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  cardMain: { flex: 1, gap: 4 },
+  cardMain: { flex: 1, minWidth: 0, gap: 4 },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   catDot: { width: 7, height: 7, borderRadius: 4 },
   productName: {
@@ -738,7 +739,7 @@ const styles = StyleSheet.create({
   ingredient: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: 2 },
   catText: { fontFamily: fonts.sans, fontSize: 12, color: colors.textMuted },
-  cardRight: { alignItems: 'flex-end', gap: 3 },
+  cardRight: { alignItems: 'flex-end', flexShrink: 0, gap: 3 },
   pricePreview: { fontSize: 15, color: colors.text },
   priceEmpty: { fontSize: 14, color: colors.textMuted },
   varRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
@@ -957,7 +958,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.text,
   },
   error: { fontFamily: fonts.sansMedium, color: colors.danger, fontSize: 13 },
